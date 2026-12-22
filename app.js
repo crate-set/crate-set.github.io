@@ -166,13 +166,16 @@ async function spPlay(e){
     });
   }catch{if(spWant!==uri)return;$('spBox').hidden=true;const f=$('pframe');f.hidden=false;f.src=e.src}
 }
-$('pframe').addEventListener('load',()=>{const f=$('pframe'),w=f.contentWindow,k=$('pod').dataset.k;if(!w||f.src==='about:blank')return;
+$('pframe').addEventListener('load',()=>{ytSt=-1;const f=$('pframe'),w=f.contentWindow,k=$('pod').dataset.k;if(!w||f.src==='about:blank')return;
   if(k==='yt')w.postMessage(JSON.stringify({event:'listening',id:1,channel:'widget'}),'https://www.youtube.com')});
+let ytSt=-1;
 window.addEventListener('message',e=>{
   if(e.source!==$('pframe').contentWindow)return;let d=e.data;if(typeof d==='string'){try{d=JSON.parse(d)}catch{return}}if(!d)return;
   if(e.origin==='https://www.youtube.com'){
-    if(d.event==='infoDelivery'&&d.info&&typeof d.info.currentTime==='number')mixTime(d.info.currentTime);
     const st=d.event==='onStateChange'?d.info:d.event==='infoDelivery'&&d.info?d.info.playerState:undefined;
+    if(st!==undefined)ytSt=st;
+    // reklam sırasında gelen süre setin süresi değil: yalnızca çalarken say
+    if(ytSt===1&&d.event==='infoDelivery'&&d.info&&typeof d.info.currentTime==='number')mixTime(d.info.currentTime);
     if(st===undefined)return;if(st===0&&!mix)step(1);else setPlaying(st===1);
   }
   if(e.origin==='https://w.soundcloud.com'){
