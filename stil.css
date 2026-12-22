@@ -48,17 +48,17 @@ box-shadow:inset 0 0 0 1px rgba(255,255,255,.55),inset 0 2px 1px rgba(255,255,25
 .lcdBody{position:relative;height:var(--scr,210px)}
 /* YouTube oynatıcısı küçültülmüş çalarda da 200 pikselin altına inmesin */
 @media(min-width:680px) and (max-width:999px){.pod{--scr:252px}}@media(max-width:679px){.pod{--scr:224px}}
-#lmenu{position:absolute;inset:0;z-index:2;margin:0;padding:0;list-style:none;overflow:auto;scrollbar-width:none;background:#fff}
-.pod.home #lmenu{right:44%;box-shadow:3px 0 8px rgba(0,0,0,.45)}
-#lart{display:none;position:absolute;inset:0 0 0 56%;z-index:1;overflow:hidden;background:linear-gradient(160deg,#4a4a4c,#0c0c0d)}.pod.home #lart{display:block}
-#lart img{position:absolute;height:128%;width:auto;max-width:none;left:-55%;top:-10%;filter:grayscale(1)}
-@media(prefers-reduced-motion:no-preference){#lart img{animation:pan 18s ease-in-out infinite alternate}}
+:is(#lmenu,.lmenu){position:absolute;inset:0;z-index:2;margin:0;padding:0;list-style:none;overflow:auto;scrollbar-width:none;background:#fff}
+.pod.home :is(#lmenu,.lmenu){right:44%;box-shadow:3px 0 8px rgba(0,0,0,.45)}
+:is(#lart,.lart){display:none;position:absolute;inset:0 0 0 56%;z-index:1;overflow:hidden;background:linear-gradient(160deg,#4a4a4c,#0c0c0d)}.pod.home :is(#lart,.lart){display:block}
+:is(#lart,.lart) img{position:absolute;height:128%;width:auto;max-width:none;left:-55%;top:-10%;filter:grayscale(1)}
+@media(prefers-reduced-motion:no-preference){:is(#lart,.lart) img{animation:pan 18s ease-in-out infinite alternate}}
 @keyframes pan{to{transform:translate(-14%,-7%)}}
-#lmenu button{display:flex;width:100%;height:35px;align-items:center;justify-content:space-between;gap:8px;padding:0 9px;border:0;background:none;color:#000;font:700 14.5px var(--dev);letter-spacing:-.01em;text-align:start}
-#lmenu li+li button{border-top:1px solid #ececee}
-#lmenu span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#lmenu small{font-size:13px;font-weight:400;color:#6a6a6e;flex:none}.pod.home #lmenu small{display:none}
-#lmenu .sel{background:linear-gradient(#6d6d70,#3a3a3c 50%,#262628);color:#fff}#lmenu .sel small{color:#fff}
-#lmenu .none{padding:84px 16px;text-align:center;font-size:14px;color:#6a6a6e}
+:is(#lmenu,.lmenu) button{display:flex;width:100%;height:35px;align-items:center;justify-content:space-between;gap:8px;padding:0 9px;border:0;background:none;color:#000;font:700 14.5px var(--dev);letter-spacing:-.01em;text-align:start}
+:is(#lmenu,.lmenu) li+li button{border-top:1px solid #ececee}
+:is(#lmenu,.lmenu) span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}:is(#lmenu,.lmenu) small{font-size:13px;font-weight:400;color:#6a6a6e;flex:none}.pod.home :is(#lmenu,.lmenu) small{display:none}
+:is(#lmenu,.lmenu) .sel{background:linear-gradient(#6d6d70,#3a3a3c 50%,#262628);color:#fff}:is(#lmenu,.lmenu) .sel small{color:#fff}
+:is(#lmenu,.lmenu) .none{padding:84px 16px;text-align:center;font-size:14px;color:#6a6a6e}
 #lnow{height:100%;display:flex;flex-direction:column}
 #pframe,#spBox iframe{display:block;width:100%;border:0}#pframe{height:var(--scr,210px);background:#000}
 .pod[data-k=sp] #pframe,#spBox{height:152px}.pod[data-k=sc] #pframe{height:138px}
@@ -207,16 +207,16 @@ body.vset #fresh{display:none}
 .dup{margin:0;font-weight:500;line-height:32px;overflow-wrap:anywhere}
 .plf{align-items:center;flex-wrap:wrap}.plf span{font-size:13px;color:var(--mute)}
 #add,#builder,#setHead{scroll-margin-top:72px}
-#lart .logo{position:absolute;left:14%;top:42%;width:72%;height:auto;fill:#d9d9dc}
+:is(#lart,.lart) .logo{position:absolute;left:14%;top:42%;width:72%;height:auto;fill:#d9d9dc}
 
 /* enerji akışı */
-#lflow{position:absolute;inset:0 0 auto;height:104px;z-index:3;background:#fff;border-bottom:1px solid #8d8d90;touch-action:none;cursor:pointer}#lflow[hidden]{display:none}
-.pod.flowing #lmenu{top:105px}
-#lflow svg{position:absolute;inset:0;width:100%;height:100%}
-#lflow path{fill:none;vector-effect:non-scaling-stroke}#lflow .fl{stroke:#000;stroke-width:2.25;stroke-linecap:round}#lflow .fa{fill:#ececee}#lflow .fc{stroke:#6a6a6e;stroke-width:1;stroke-dasharray:2 3}
-#lflow i{position:absolute;width:11px;height:11px;margin:-5.5px 0 0 -5.5px;border-radius:50%;background:#000;box-shadow:0 0 0 3px #fff}
-#lflow b,#lflow small{position:absolute;top:5px;font:700 13px var(--dev)}#lflow b{left:9px}#lflow small{right:9px;font-weight:400;color:#4a4a4e}
-#lflow p{margin:0;height:100%;display:grid;place-items:center;font-size:14px;color:#4a4a4e}
+:is(#lflow,.lflow){position:absolute;inset:0 0 auto;height:104px;z-index:3;background:#fff;border-bottom:1px solid #8d8d90;touch-action:none;cursor:pointer}:is(#lflow,.lflow)[hidden]{display:none}
+.pod.flowing :is(#lmenu,.lmenu){top:105px}
+:is(#lflow,.lflow) svg{position:absolute;inset:0;width:100%;height:100%}
+:is(#lflow,.lflow) path{fill:none;vector-effect:non-scaling-stroke}:is(#lflow,.lflow) .fl{stroke:#000;stroke-width:2.25;stroke-linecap:round}:is(#lflow,.lflow) .fa{fill:#ececee}:is(#lflow,.lflow) .fc{stroke:#6a6a6e;stroke-width:1;stroke-dasharray:2 3}
+:is(#lflow,.lflow) i{position:absolute;width:11px;height:11px;margin:-5.5px 0 0 -5.5px;border-radius:50%;background:#000;box-shadow:0 0 0 3px #fff}
+:is(#lflow,.lflow) b,:is(#lflow,.lflow) small{position:absolute;top:5px;font:700 13px var(--dev)}:is(#lflow,.lflow) b{left:9px}:is(#lflow,.lflow) small{right:9px;font-weight:400;color:#4a4a4e}
+:is(#lflow,.lflow) p{margin:0;height:100%;display:grid;place-items:center;font-size:14px;color:#4a4a4e}
 
 /* sağ taraf iPod'u izler */
 #freshAll{display:none}body.vfresh #freshAll{display:inline-flex}
@@ -238,3 +238,7 @@ body.vmix #mixes>li:not(.pickd),body.vmix .pickd>[data-mo]{display:none}
 @media(max-width:679px){#chips{margin-inline-end:-16px}}
 body.vset .lt{display:none}
 @media(max-width:999px){.wd{display:none}}
+
+/* geçişler */
+.ghostScr{position:absolute;inset:0;z-index:4;pointer-events:none}
+#mixes .pic{transform-origin:50% 100%}

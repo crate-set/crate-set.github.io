@@ -394,9 +394,9 @@ const MENUS={
   set:id=>{const d=djsets.find(x=>x.id===id);if(!d)return{t:'Set',rows:[],none:'This set was deleted'};const q=d.song_ids.map(byId).filter(Boolean);return{t:d.name,rows:q.map(s=>songRow(s,q)),none:'This set is empty'}}
 };
 let podRows=[],podKey='';
-function podGo(k,id){if(top_().k===k&&top_().id===id)return;if(k==='now')pod=pod.filter(x=>x.k!=='now');pod.push({k,id,i:0});drawPod();follow()}
-function podBack(){if(pod.length>1)pod.pop();else if(cur)pod=[{k:'home',i:0}];drawPod();follow()}
-function podHome(){pod=[{k:'home',i:0}];drawPod()}
+function podGo(k,id){if(top_().k===k&&top_().id===id)return;slide(1);if(k==='now')pod=pod.filter(x=>x.k!=='now');pod.push({k,id,i:0});drawPod();follow()}
+function podBack(){slide(-1);if(pod.length>1)pod.pop();else if(cur)pod=[{k:'home',i:0}];drawPod();follow()}
+function podHome(){slide(-1);pod=[{k:'home',i:0}];drawPod()}
 function drawPod(){
   const v=top_(),now=v.k==='now'&&cur;
   $('lnow').inert=!now;$('lmenu').hidden=!!now;const home=!now&&(v.k==='home'||v.k==='now');$('pod').classList.toggle('home',home);if(home)art();
@@ -617,6 +617,49 @@ $('mixes').addEventListener('click',e=>{const b=e.target.closest('button');if(!b
 async function mixCovers(){
   await Promise.all(MIXES.filter(m=>!covers[m.url]).map(async m=>{try{const j=await(await fetch(oembed(m.url))).json();if(/^https:\/\//.test(j.thumbnail_url||''))covers[m.url]=j.thumbnail_url}catch{}}));
   store.set('enerji.covers',JSON.stringify(covers));drawMixes();
+}
+// ---- geçişler: iPod ekranı yana kayar, sağdaki setler kasadan plak çeker gibi sırayla gelir
+const EASE='cubic-bezier(.22,.8,.2,1)';
+let shift=null,moving=[];
+const mv=(el,from,o={})=>{const a=el.animate([from,o.to||{transform:'none',opacity:1}],{duration:420,easing:EASE,fill:'backwards',...o.t});moving.push(a);return a};
+const mixTops=()=>new Map([...$('mixes').children].filter(l=>l.offsetParent).map(l=>[l.dataset.m,l.getBoundingClientRect().top+scrollY]));
+// değişiklikten hemen önce çağrılır; aynı anda birkaç adım atılırsa tek geçiş olur
+function slide(dir){
+  if(calm||shift)return;
+  moving.forEach(a=>a.cancel());moving=[];document.querySelector('.ghostScr')?.remove();
+  const c=document.body.classList,g=document.createElement('div');g.className='ghostScr';g.inert=true;
+  for(const id of ['lart','lmenu','lflow']){const e=$(id),s=getComputedStyle(e);if(s.display==='none')continue;
+    const k=e.cloneNode(true);k.removeAttribute('id');k.className=id;k.style.cssText=`display:block;top:${s.top};right:${s.right};left:${s.left}`;
+    const im=k.querySelector('img');if(im){im.style.transform=getComputedStyle(e.querySelector('img')).transform;im.style.animation='none'}g.append(k)}
+  shift={dir,g,y:$('lmenu').scrollTop,key:JSON.stringify(top_(),['k','id']),fresh:c.contains('vfresh'),mix:c.contains('vmix'),tops:mixTops()};
+  queueMicrotask(()=>{const s=shift;shift=null;runSlide(s)});
+}
+function runSlide(s){
+  if(JSON.stringify(top_(),['k','id'])!==s.key){
+    if(s.g.childNodes.length){
+      $('lmenu').parentNode.append(s.g);const m=s.g.querySelector('.lmenu');if(m)m.scrollTop=s.y;
+      const a=mv(s.g,{transform:'none'},{to:{transform:`translateX(${-100*s.dir}%)`},t:{duration:340,fill:'both'}});a.finished.then(()=>s.g.remove(),()=>s.g.remove());
+    }
+    const w=$('lmenu').parentNode.clientWidth*s.dir;
+    for(const id of ['lart','lmenu','lflow'])if($(id).offsetParent)mv($(id),{transform:`translateX(${w}px)`},{to:{transform:'none'},t:{duration:340}});
+    mv($('lcdT'),{transform:`translateX(${s.dir*28}px)`,opacity:0},{t:{duration:340}});
+  }
+  const c=document.body.classList,fresh=c.contains('vfresh'),mix=c.contains('vmix');
+  if(fresh===s.fresh&&mix===s.mix)return;
+  if(!fresh){[...document.querySelector('main').children].filter(e=>e.offsetParent).slice(0,8).forEach((e,i)=>mv(e,{transform:'translateY(-18px)',opacity:0},{t:{delay:i*30}}));return}
+  if(!s.fresh)for(const e of $('fresh').querySelectorAll(':scope>.bar,:scope>.fsub'))mv(e,{transform:'translateY(14px)',opacity:0});
+  let n=0;
+  for(const l of $('mixes').children){if(!l.offsetParent)continue;
+    const was=s.fresh&&s.tops.get(l.dataset.m);
+    if(was!==undefined&&was!==false){ // seçilen set yerinden kalkıp başa oturur
+      const d=was-l.getBoundingClientRect().top-scrollY;if(d)mv(l,{transform:`translateY(${d}px)`},{to:{transform:'none'},t:{duration:460}});
+      const q=l.querySelector('.cue');if(q){mv(q,{clipPath:'inset(0 0 100% 0)'},{to:{clipPath:'inset(0 0 0 0)'},t:{duration:620,delay:160}});mv(l,{boxShadow:'-14px 0 0 -11px transparent'},{to:{boxShadow:'-14px 0 0 -11px #fff'},t:{duration:240,delay:480}})}
+      continue}
+    const t={delay:60+n++*65,duration:520};
+    mv(l,{transform:'translateY(34px)',opacity:0},{t});
+    mv(l.querySelector('.pic'),{transform:'perspective(420px) rotateX(-82deg)'},{to:{transform:'perspective(420px) rotateX(0)'},t:{...t,duration:640}});
+    const q=l.querySelector('.cue');if(q)mv(q,{clipPath:'inset(0 0 100% 0)'},{to:{clipPath:'inset(0 0 0 0)'},t:{duration:620,delay:200}});
+  }
 }
 
 drawPick();drawVibe();drawAv();render();
