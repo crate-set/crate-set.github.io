@@ -206,3 +206,17 @@ body.vset #fresh{display:none}
 .plf{align-items:center;flex-wrap:wrap}.plf span{font-size:13px;color:var(--mute)}
 #add,#builder,#setHead{scroll-margin-top:72px}
 #lart .logo{position:absolute;left:14%;top:42%;width:72%;height:auto;fill:#d9d9dc}
+
+/* enerji akışı */
+#lflow{position:absolute;inset:0 0 auto;height:104px;z-index:3;background:#fff;border-bottom:1px solid #8d8d90;touch-action:none;cursor:pointer}#lflow[hidden]{display:none}
+.pod.flowing #lmenu{top:105px}
+#lflow svg{position:absolute;inset:0;width:100%;height:100%}
+#lflow path{fill:none;vector-effect:non-scaling-stroke}#lflow .fl{stroke:#000;stroke-width:2.25;stroke-linecap:round}#lflow .fa{fill:#ececee}#lflow .fc{stroke:#6a6a6e;stroke-width:1;stroke-dasharray:2 3}
+#lflow i{position:absolute;width:11px;height:11px;margin:-5.5px 0 0 -5.5px;border-radius:50%;background:#000;box-shadow:0 0 0 3px #fff}
+#lflow b,#lflow small{position:absolute;top:5px;font:700 13px var(--dev)}#lflow b{left:9px}#lflow small{right:9px;font-weight:400;color:#4a4a4e}
+#lflow p{margin:0;height:100%;display:grid;place-items:center;font-size:14px;color:#4a4a4e}
+
+/* sağ taraf iPod'u izler */
+#freshAll{display:none}body.vfresh #freshAll{display:inline-flex}
+body.vfresh main>:not(#fresh){display:none}body.vfresh #fresh{display:block;margin-top:0}
+body.vmix #mixes>li:not(.pickd),body.vmix .pickd>[data-mo]{display:none}

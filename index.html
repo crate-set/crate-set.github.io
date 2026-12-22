@@ -17,7 +17,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="stil.css?v=15a3dab1">
+<link rel="stylesheet" href="stil.css?v=d5a1823d">
 </head>
 <body>
 <aside id="side" class="paper" aria-label="Sets">
@@ -43,7 +43,7 @@
 <p class="week" id="theme" hidden><span>Set of the week</span> <b id="themeT"></b></p></div>
 <section class="pod" id="pod" aria-label="Music player">
 <div class="lcd"><div class="lcdTop"><span id="lcdT">Crate</span><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path class="p1" d="M8 5.5v13l11-6.5z"/><path class="p2" d="M7 5h3.6v14H7zm6.4 0H17v14h-3.6z"/></svg></div>
-<div class="lcdBody"><ul id="lmenu"></ul><div id="lart" aria-hidden="true"></div>
+<div class="lcdBody"><div id="lflow" hidden></div><ul id="lmenu"></ul><div id="lart" aria-hidden="true"></div>
 <div id="lnow" inert><div class="nowT"><b id="ptitle"></b><span id="pinfo"></span></div><iframe id="pframe" title="Player" allow="autoplay; encrypted-media; fullscreen" allowfullscreen></iframe><div id="spBox" hidden></div>
 <div class="nowB"><a id="popen" target="_blank" rel="noopener">Open link</a><button id="pclose" type="button">Close</button></div></div></div></div>
 <div class="wheel" id="wheel"><button id="wMenu" type="button">menu</button>
@@ -88,7 +88,7 @@
 <div class="chips" id="chips"></div>
 <ol id="list"></ol>
 <p class="note">1 star is mellow, 5 stars is peak. You can re-rate or remove your own tracks any time.</p>
-<section id="fresh" aria-labelledby="freshT"><div class="bar"><b id="freshT">Fresh sets</b></div>
+<section id="fresh" aria-labelledby="freshT"><div class="bar"><b id="freshT">Fresh sets</b><button class="ghost" id="freshAll" type="button">All tracks</button></div>
 <p class="fsub">Recent sets, track by track. Tap a time to jump in.</p>
 <ol id="mixes"></ol>
 <p class="note">Tracklists come from the linked sources and can have gaps. ID means the track isn't known yet.</p></section>
@@ -98,6 +98,6 @@
 </main>
 </div>
 <script src="tunel.js?v=7915c0d8"></script>
-<script src="app.js?v=26c44cb6"></script>
+<script src="app.js?v=cd816f5c"></script>
 </body>
 </html>
