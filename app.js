@@ -124,7 +124,7 @@ function play(id){
   const s=songs.find(x=>x.id===id);if(!s)return;
   const e=embedOf(s.url);
   if(!e){const n=queue[queue.indexOf(id)+1];if(n&&n!==id){queue=queue.filter(q=>q!==id);return play(n)}return}
-  cur=id;setPlaying(false);
+  cur=id;mix=null;markMix();setPlaying(false);
   document.body.classList.add('pl');
   $('pod').dataset.k=e.k;
   if(e.k==='sp')spPlay(e);else{spStop();const f=$('pframe');f.hidden=false;f.src=e.src}
@@ -133,8 +133,8 @@ function play(id){
   $('popen').href=s.url;
   podGo('now');render();
 }
-function stop(){cur=null;queue=[];setPlaying(false);spStop();$('pframe').src='about:blank';document.body.classList.remove('pl');podHome();render()}
-const step=d=>{if(!cur)return;let i=queue.indexOf(cur);for(let n=0;n<queue.length;n++){i+=d;if(i<0||i>=queue.length)return;const s=songs.find(x=>x.id===queue[i]);if(s&&embedOf(s.url))return play(s.id)}};
+function stop(){cur=null;mix=null;markMix();queue=[];setPlaying(false);spStop();$('pframe').src='about:blank';document.body.classList.remove('pl');podHome();render()}
+const step=d=>{if(!cur)return;if(mix)return mixStep(d);let i=queue.indexOf(cur);for(let n=0;n<queue.length;n++){i+=d;if(i<0||i>=queue.length)return;const s=songs.find(x=>x.id===queue[i]);if(s&&embedOf(s.url))return play(s.id)}};
 function setPlaying(v){playing=v;document.body.classList.toggle('on',v);for(const b of[$('wPlay'),$('mPlay')])b.setAttribute('aria-label',v?'Pause':'Play')}
 function toggle(){
   if(!cur){$('playAll').click();return}
@@ -171,13 +171,14 @@ $('pframe').addEventListener('load',()=>{const f=$('pframe'),w=f.contentWindow,k
 window.addEventListener('message',e=>{
   if(e.source!==$('pframe').contentWindow)return;let d=e.data;if(typeof d==='string'){try{d=JSON.parse(d)}catch{return}}if(!d)return;
   if(e.origin==='https://www.youtube.com'){
+    if(d.event==='infoDelivery'&&d.info&&typeof d.info.currentTime==='number')mixTime(d.info.currentTime);
     const st=d.event==='onStateChange'?d.info:d.event==='infoDelivery'&&d.info?d.info.playerState:undefined;
-    if(st===undefined)return;if(st===0)step(1);else setPlaying(st===1);
+    if(st===undefined)return;if(st===0&&!mix)step(1);else setPlaying(st===1);
   }
   if(e.origin==='https://w.soundcloud.com'){
     // oynatıcı ancak "ready" dedikten sonra dinleme isteği kabul ediyor
     if(d.method==='ready')for(const value of['finish','play','pause'])e.source.postMessage(JSON.stringify({method:'addEventListener',value}),e.origin);
-    else if(d.method==='finish')step(1);else if(d.method==='play')setPlaying(true);else if(d.method==='pause')setPlaying(false)}});
+    else if(d.method==='finish'){if(mix)setPlaying(false);else step(1)}else if(d.method==='play')setPlaying(true);else if(d.method==='pause')setPlaying(false)}});
 $('pnext').addEventListener('click',()=>cur?step(1):podMove(1));
 $('pprev').addEventListener('click',()=>cur?step(-1):podMove(-1));
 $('mNext').addEventListener('click',()=>step(1));
@@ -381,11 +382,14 @@ const MENUS={
     ...(cur?[{t:'Now playing',go:()=>podGo('now')}]:[]),
     {t:'All tracks',r:songs.length||'',go:()=>podGo('songs')},
     {t:'Sets',r:djsets.length||'',go:()=>podGo('sets')},
+    {t:'Fresh sets',r:MIXES.length,go:()=>podGo('mixes')},
     {t:'Shuffle',go(){const q=songs.filter(s=>embedOf(s.url));for(let i=q.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[q[i],q[j]]=[q[j],q[i]]}if(q[0]){queue=q.map(x=>x.id);play(q[0].id)}}},
     {t:'Drop your track',go(){if(draft)closeDraft();if(curSet){curSet=null;drawSets();render()}goTo('add');setTimeout(()=>$('url').focus({preventScroll:true}),calm?0:450)}},
     ...(plUrl?[{t:'Spotify playlist',r:'↗',go:()=>window.open(plUrl,'_blank','noopener')}]:[])]}),
   songs:()=>{const q=songs.slice().sort((a,b)=>(b.stars||0)-(a.stars||0));return{t:'All tracks',rows:q.map(s=>songRow(s,q)),none:ready?'No tracks yet':'Loading…'}},
   sets:()=>({t:'Sets',rows:[{t:'+ New set',go(){openDraft(null);goTo('builder')}},...djsets.map(d=>({t:d.name,r:nSongs(d),go:()=>podGo('set',d.id)}))]}),
+  mixes:()=>({t:'Fresh sets',rows:MIXES.map(m=>({t:m.dj,r:m.t.length,on:mix===m,go:()=>podGo('mix',m.id)}))}),
+  mix:id=>{const m=mixById(id);return{t:m.dj,rows:m.t.map((t,i)=>({t:mixName(t),r:t[0]===null?'':clock(t[0]),on:mix===m&&mixAt===i,go:()=>playMix(id,t[0]===null?-1:i)}))}},
   set:id=>{const d=djsets.find(x=>x.id===id);if(!d)return{t:'Set',rows:[],none:'This set was deleted'};const q=d.song_ids.map(byId).filter(Boolean);return{t:d.name,rows:q.map(s=>songRow(s,q)),none:'This set is empty'}}
 };
 let podRows=[],podKey='';
@@ -522,7 +526,53 @@ async function analyse(){
   }}finally{finding='';analysing=false}
 }
 
+const MIXES=[{"id":"dolla-kettama","dj":"Dom Dolla b2b KETTAMA","at":"Head Trip, Indio","date":"Played 11 Oct 2026","genre":"House","url":"https://www.youtube.com/watch?v=TprAidznXQ0","src":"https://dancefloor.fm/en/set/TprAidznXQ0","t":[[0,"Dom Dolla, Solomun, Skepta","DANGER DANGER"],[215,"Michael Bibi, KETTAMA, Wu-Tang Clan","MYSTERY OF RAW"],[340,"MK, Dom Dolla","Rhyme Dust"],[465,"Calvin Harris, Clementine Douglas, KETTAMA","Blessings (KETTAMA Remix)"],[620,"Torren Foot, rhys from the sticks","DANCE"],[800,"Dom Dolla, Layton Giordani","girl$ (Layton Giordani Remix)"],[950,"KETTAMA, Prospa, Rohan Pinnock-Hamilton","Think of You"],[1110,"Tigerblind","Wildstyle"],[1200,"Dom Dolla, Daya","Dreamin"],[null,"Riordan","Feel The Funk"],[1350,"KETTAMA","Pretty Green Eyes (Sunset Ibiza Mix)"],[1550,"Da Hool","Meet Her At The Love Parade (Dom Dolla & Torren Foot Remix)"],[null,"Faithless","Insomnia (Acappella)"],[1660,"Benson, Adapter","Rhythm"],[null,"Dom Dolla & Clementine Douglas","Miracle Maker (Dom Dolla Edit)"],[1850,"","ID"],[1975,"Jamback, SIDEPIECE","Positive (SIDEPIECE Treat)"],[2040,"Dom Dolla","San Frandisco"],[2150,"Kara Okay & Freddi","Push The Tempo"],[2305,"Camisra & James Hype","Let Me Show You"],[2405,"Dom Dolla & Fcukers","Perfect For Me"],[2547,"Dom Dolla","HEAVEN"],[2790,"KETTAMA","Comes and Goes"],[3080,"Knorst","Keep Moving"],[null,"Dom Dolla","Take It (Dom Dolla Edit)"],[3220,"KETTAMA","Man With a Second Face"],[3360,"DJ Gigola","Gigolo"],[3450,"KETTAMA","It Gets Better (Edit)"],[3680,"IsGwan, DRIIA","What's A Girl To Do"],[3770,"DJ ADHD","Showman"],[3900,"Dom Dolla & Nelly Furtado","Eat Your Man (Eli Brown Remix)"],[3990,"KETTAMA, Interplanetary Criminal","Yosemite"],[4150,"NERO, Taiki Nulight","Innocence 2025"],[4260,"Dom Dolla ft. Clementine Douglas","Miracle Maker (Maddix Edit)"]]},{"id":"bibi-rizardo","dj":"Michael Bibi b2b Franky Rizardo","at":"MAXA x Robot Heart, Burning Man 2026","date":"Posted 30 Oct 2026","genre":"Tech House","url":"https://www.youtube.com/watch?v=mXhayxqft-0","src":"https://dancefloor.fm/en/set/mXhayxqft-0","t":[[90,"Eden Burns","House Non Stop"],[329,"KI Creighton, PAX","Bullseye (PAX 'VAults' Remix)"],[585,"Michael Bibi","Bad Wolf (Marc Terol Edit)"],[740,"Jairo Delli","Ritmo"],[1033,"MK","Burning (Vibe Mix)"],[1235,"Yulia Niko, Plez","Can't Stop"],[1466,"Matias Aguayo","El Internet"],[1740,"Lorenzo De Blanck","Musik"],[1985,"Mandy & Booka Shade","O Superman"],[2270,"Simes","Funky Feeling"],[2490,"","If Your Girl Only Knew (Jake Rock Rolling Edit)"],[2580,"Fahlberg, Arodes","If Your Girl Only Knew"],[2722,"Carloh","Keep Up"],[2955,"Barbatuques","Baião Destemperado"],[3212,"Lykke Li, The Magician","I Follow Rivers (The Magician Remix)"],[3416,"Franky Rizardo","Baile De Fantome"],[3644,"Fernanda Arrau, Balam","Sabor a Disco"],[3835,"Supermode, MEDUZA","Tell Me Why (MEDUZA Remix)"],[3875,"Acid X Tadao","Amor"],[3985,"Willi.Ch","BAMBOLEOX"],[4174,"Michael Bibi, KETTAMA, Wu-Tang Clan","MYSTERY OF RAW"],[4457,"Ronnie Spiteri","Becca's Booty"],[4782,"Biscits","Wait A Minute"],[4885,"Simone, Federico Scavo","Pra Nao Dizer Que Nao Falei Das Flores (Federico Scavo Remix)"],[5115,"Alex Dolby","Sintesi"],[5355,"Silvie Loto","Flower J (Extended Mix)"],[5585,"Paul C, Paolo Martini","Klong (Max Chapman & Apollo 84 Remix)"],[5616,"Nico de Andrea, Baron, D-Prezzy","Kingston Groove (Cassimm Remix)"],[5841,"","ID"],[6030,"Bombay Traffic","Soul Brother (Superlover Remix)"],[6195,"House of Prayers, Maxim & Matte","All Night"],[6330,"Maya Jane Coles","What They Say (Dyed Soundorom Remix)"],[6400,"Maya Jane Coles","What They Say"],[6582,"Everything But the Girl & Todd Terry","Missing (Todd Terry Club Mix)"],[6750,"Eddie Amador","House Music (Message Mix)"],[6935,"Teddy Pendergrass, Damian Lazarus","I Don't Love You Anymore (Damian Lazarus Re-Shape)"],[7115,"Laurent Simeca","It's Gonna Be"]]},{"id":"risa-tokyo","dj":"Risa Taniguchi","at":"Boiler Room: Tokyo","date":"Posted 2 Dec 2026","genre":"Techno","url":"https://www.youtube.com/watch?v=QwSONyPByQY","src":"https://dancefloor.fm/en/set/QwSONyPByQY","t":[[11,"BOOM BOOM SATELLITES, Risa Taniguchi","KICK IT OUT (Risa Taniguchi Remix)"],[213,"Hurdslenk","Futures"],[480,"The Southern","B2basic"],[660,"Mark Broom","HYB1"],[860,"Drunken Kong","Matsuri"],[1291,"CVNSUMED, VARIA","Kurinkatto"],[1420,"Risa Taniguchi","Magnetic"],[1676,"M.I.T.A.","Broadcast Chatter"],[1837,"Slam, Mark Broom","Vapour (Mark Broom Remix)"],[2010,"Coyu","Close Your Eyes"],[2214,"Uncertain","Fragment"],[2530,"Risa Taniguchi","Masks"],[2703,"Frank Biazzi","The Beat"],[2791,"Max Walder, Nicolas Clays","Dance around the drummer"],[3011,"Ollie Lishman","2 THA 3"],[3217,"Devilfish Vs Roel Salemink","Manalive"],[3321,"Takkyu Ishino","Ghost In The Shell"],[3532,"Yo Speed","Fogo"]]},{"id":"beyer-ade","dj":"Adam Beyer","at":"Awakenings x Drumcode, ADE 2026","date":"Posted 11 Nov 2026","genre":"Techno","url":"https://www.youtube.com/watch?v=A8hUY7Bm80g","src":"https://dancefloor.fm/en/set/A8hUY7Bm80g","t":[[1,"Adam Beyer, Layton Giordani & Green Velvet","Space Date (KASIA & HNTR Remix)"],[246,"Adam Beyer & Joseph Capriati","Congenial Endeavor (Veerus & Mattia Saviolo Remix)"],[461,"MC5","Ramblin' Rose (Massano Remix)"],[668,"","ID"],[921,"Faithless","We Come 1 (Adam Beyer Remix)"],[1171,"A.D.H.S., Kos:mo","Taste of the Night"],[1419,"Felix Da Housecat ft. Miss Kittin","Silver Screen Shower Scene (KASIA Remix)"],[1508,"","ID"],[1638,"HI-LO","The Bells"],[1879,"Adam Beyer, Mark Reeve","Frames"],[2078,"Julian Jeweil","Mars 2026"],[2200,"","ID"],[2361,"Human Resource","Dominator (ID Remix)"],[2426,"","ID"],[2490,"","ID"],[2605,"Misjah & Groovehead","Trippin Out (Adam Beyer Remix)"],[2697,"","ID"],[2812,"Adam Beyer, Mark Reeve","Do Our Thing"],[3031,"Adam Beyer, Mark Reeve","Synchronize"],[3217,"Monika Kruse @ Voodooamt","Route 27 (Alex Stein & Victor Ruiz Remix)"],[3482,"Dave Clarke, Joris Voorn","Wisdom to the Wise (Joris Voorn Remix)"],[3660,"Amelie Lens","In Silence 2026"],[3941,"Mattia Saviolo","Monolith"],[4182,"HI-LO, DJ Deeon","WANNA GO BANG 2026"],[4404,"SUDO","Converge"],[4595,"LUSU","Elevate"],[4826,"Sam Paganini","Dusty 2026"],[4986,"","ID"],[5087,"","ID"],[5192,"","ID"],[5342,"","ID"],[5597,"Enrico Sangiuliano","Blooming Era (Sam Kitt Remix)"],[5887,"Drunken Kong","My Attention"],[6084,"C.J. Bolland","Desolate 1 (Tom Wax & Drea Perlon Remix)"],[6326,"","ID"],[6444,"Drunken Kong","Serpent"],[6587,"Khabiar","Monologue"],[6857,"Eli Brown","Panic Attack"],[7080,"Marco Faraone, LAAT","Climax (LAAT Remix)"]]},{"id":"sakurai-groove","dj":"Mari Sakurai","at":"Groove Podcast 530","date":"Posted 16 Dec 2026","genre":"Techno","url":"https://soundcloud.com/groove-magazin/groove-podcast-530-mari","src":"https://groove.de/2026/12/16/groove-podcast-530-mari-sakurai/","t":[[null,"Siphonophora","Siren Song"],[null,"Primordial State","Sleep Cycle"],[null,"Prismal","Drooled"],[null,"Mython","Control (Sept Remix)"],[null,"FVKS","Chasm"],[null,"Regent","Ephemera"],[null,"Siphonophora","Rebirth"],[null,"Marçal","Yxes"],[null,"Sciahri x Hertz Collision","Lunar Echo"],[null,"SYLK","Earthbound"],[null,"Franco Rossi","Radias"],[null,"Bidoben","Entropy Running Backwards"],[null,"AK1","Zakamdo"],[null,"Sciahri","Night Sentinel"],[null,"ÆKO","Akra"],[null,"Faustø","Velune"],[null,"KUSS","Capture"],[null,"Red Rooms","Limited Sensory"],[null,"Confusion","Clay Bound"],[null,"GEISTFREI","Inner Reckoning"]]}];
+// ---- güncel setler: gerçek DJ setleri, arkadaşların listesinden ayrı
+let mix=null,mixAt=-1,mixOpen='';
+const mixById=id=>MIXES.find(m=>m.id===id);
+const clock=s=>{const h=s/3600|0,m=(s%3600)/60|0,x=String(s%60).padStart(2,'0');return h?h+':'+String(m).padStart(2,'0')+':'+x:m+':'+x};
+const mixName=t=>t[1]?t[1]+' – '+t[2]:t[2];
+function drawMixes(){
+  $('mixes').innerHTML=MIXES.map(m=>{const open=mixOpen===m.id,on=mix===m;
+    return `<li data-m="${m.id}"${on?' class="now"':''}><button type="button" class="pic" data-mp="${m.id}" aria-label="Play ${esc(m.dj)}">${covers[m.url]?`<img src="${esc(covers[m.url])}" alt="" width="60" height="60" loading="lazy">`:avSvg('plak',60).replace(/--avc:[^;]+/,'--avc:var(--off)')}</button>
+    <div class="t"><button type="button" class="mt" data-mp="${m.id}">${esc(m.dj)}</button><div class="meta"><span class="tag">${esc(m.at)}</span><span class="tag">${esc(m.genre)}</span>${esc(m.date)}</div></div>
+    <button type="button" class="ghost sm" data-mo="${m.id}" aria-expanded="${open}">${open?'Hide':m.t.length+' tracks'}</button>
+    ${open?`<div class="cue paper"><ol>${m.t.map((t,i)=>`<li data-i="${i}"${on&&i===mixAt?' class="on"':''}>${t[0]===null?`<span class="ct">${m.t.some(x=>x[0]!==null)?'w/':i+1}</span>`:`<button type="button" class="ct" data-mi="${i}" aria-label="Play from ${clock(t[0])}">${clock(t[0])}</button>`}<span class="cn">${t[1]?`<b>${esc(t[2])}</b> ${esc(t[1])}`:`<b>${esc(t[2])}</b>`}</span>${t[2]==='ID'?'':`<a href="https://open.spotify.com/search/${encodeURIComponent((t[1]+' '+t[2]).trim())}" target="_blank" rel="noopener" aria-label="Find ${esc(t[2])} on Spotify">Find</a>`}</li>`).join('')}</ol>
+    <p><a href="${esc(m.src)}" target="_blank" rel="noopener">Tracklist: ${esc(host(m.src))}</a></p></div>`:''}</li>`}).join('');
+}
+// satır değişince tüm listeyi yeniden çizme: odak ve kaydırma yerinde kalsın
+function markMix(){
+  const t=mix&&mix.t[mixAt];
+  if(mix){$('ptitle').textContent=$('mTitle').textContent=t&&mixAt>=0?mixName(t):mix.dj;if(top_().k==='now')$('lcdT').textContent=$('ptitle').textContent}
+  for(const l of $('mixes').children){const on=!!mix&&l.dataset.m===mix.id;l.classList.toggle('now',on);l.querySelectorAll('.cue li').forEach(x=>x.classList.toggle('on',on&&+x.dataset.i===mixAt))}
+}
+const mixPos=s=>{let r=-1;mix.t.forEach((t,i)=>{if(t[0]!==null&&t[0]<=s)r=i});return r};
+function playMix(id,i=-1){
+  const m=mixById(id),same=mix===m,s=i>=0?m.t[i][0]||0:0,e=embedOf(m.url),f=$('pframe');
+  mix=m;mixAt=i>=0?i:mixPos(0);cur='mix:'+id;queue=[];
+  document.body.classList.add('pl');spStop();$('pod').dataset.k=e.k;f.hidden=false;
+  const yt=(func,args)=>f.contentWindow.postMessage(JSON.stringify({event:'command',func,args}),'https://www.youtube.com');
+  if(same&&e.k==='yt'){yt('seekTo',[s,true]);yt('playVideo',[])}
+  else{setPlaying(false);f.src=e.src+(e.k==='yt'&&s?'&start='+s:'')}
+  $('pinfo').textContent=m.at;$('popen').href=m.url;
+  podGo('now');render();markMix();
+}
+function mixStep(d){
+  let i=mixAt+d;while(mix.t[i]&&mix.t[i][0]===null)i+=d;
+  if(mix.t[i])playMix(mix.id,i);
+}
+function mixTime(s){if(!mix)return;const i=mixPos(s);if(i!==mixAt){mixAt=i;markMix()}}
+$('mixes').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+  if(d.mp)playMix(d.mp);
+  else if(d.mo){mixOpen=mixOpen===d.mo?'':d.mo;drawMixes();$('mixes').querySelector(`[data-mo="${d.mo}"]`).focus({preventScroll:true})}
+  else if(d.mi)playMix(b.closest('[data-m]').dataset.m,+d.mi)});
+async function mixCovers(){
+  await Promise.all(MIXES.filter(m=>!covers[m.url]).map(async m=>{try{const j=await(await fetch(oembed(m.url))).json();if(/^https:\/\//.test(j.thumbnail_url||''))covers[m.url]=j.thumbnail_url}catch{}}));
+  store.set('enerji.covers',JSON.stringify(covers));drawMixes();
+}
+
 drawPick();drawVibe();drawAv();render();
+drawMixes();mixCovers();
 (async()=>{
   if(admin){try{isAdmin=!!(await rpc('enerji_check_admin',{p_admin:admin}))}catch{}if(!isAdmin){admin='';store.set('enerji.admin','')}}
   drawAdmin();

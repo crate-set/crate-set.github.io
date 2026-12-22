@@ -166,6 +166,24 @@ body.side #side{transform:none;visibility:visible}
 #setHead{margin-top:0}.stl b{display:block}.stl small{color:var(--mute);font-size:13px}
 body.vset .panel,body.vset .sets~.bar,body.vset #chips,body.vset #spHint,body.vset #plForm,body.vbuild .panel,body.vbuild main>:not(.sets){display:none}
 
+/* güncel setler */
+#fresh{margin-top:72px;scroll-margin-top:24px}#fresh .bar{margin:0 0 4px}.fsub{margin:0 0 16px;color:var(--mute);font-size:14px}
+body.vset #fresh{display:none}
+#mixes{border-top:1px solid var(--line)}
+#mixes>li{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:6px 16px;align-items:center;padding:16px 0;border-bottom:1px solid var(--line)}
+#mixes>li.now{box-shadow:-14px 0 0 -11px #fff}
+#mixes .pic{padding:0;border:0;background:none}#mixes>li:hover .pic img,#mixes>li.now .pic img{filter:none}
+.mt{padding:0;border:0;background:none;color:var(--ink);font:700 16px/1.4 var(--ui);letter-spacing:-.01em;text-align:start;overflow-wrap:anywhere}.mt:hover{text-decoration:underline}
+#mixes .cue{--m:78px;grid-column:1/-1;margin-top:10px;padding:32px 16px 32px 0;background:linear-gradient(90deg,transparent var(--m),#a9a9ad var(--m) calc(var(--m) + 1px),transparent calc(var(--m) + 1px)),repeating-linear-gradient(transparent 0 31px,#d9d9da 31px 32px),#f5f5f3}
+.cue li{display:grid;grid-template-columns:72px minmax(0,1fr) auto;gap:0 12px}
+.cue .ct{align-self:start;padding:0 6px 0 0;border:0;background:none;color:var(--ink);font:500 14px/32px var(--type);text-align:end;font-variant-numeric:tabular-nums}
+.cue span.ct{color:var(--mute)}.cue button.ct{text-decoration:underline;text-decoration-color:#a9a9ad;text-underline-offset:4px}.cue button.ct:hover{text-decoration-color:#000}
+.cue .cn{overflow-wrap:anywhere;color:var(--mute);font-size:14px}.cue .cn b{color:var(--ink);font-weight:600}
+.cue li.on{background:#141415}.cue li.on *{color:#fff!important}
+.cue a{color:var(--mute);font-size:13px;text-underline-offset:4px}.cue a:hover{color:#000}.cue p{margin:32px 0 0 84px}
+.cue button:focus-visible,.cue a:focus-visible{outline-offset:-2px;outline-color:#000}
+@media(max-width:560px){#mixes>li{grid-template-columns:auto minmax(0,1fr)}#mixes>li>.ghost{grid-column:2;justify-self:start}.cue li{grid-template-columns:62px minmax(0,1fr) auto;gap:0 10px}#mixes .cue{--m:67px;padding-right:12px}.cue p{margin-left:72px}}
+
 /* açılış tüneli */
 #tunel{position:fixed;inset:0;z-index:99;overflow:hidden;background:#000;transition:opacity .35s;cursor:pointer;--d:120vmin}
 #tunel.bye{opacity:0;pointer-events:none}
