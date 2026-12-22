@@ -281,3 +281,5 @@ background:linear-gradient(90deg,transparent var(--m),#a9a9ad var(--m) calc(var(
 /* ayırıcı nokta satır başına düşerse kırpılır */
 #list .meta{gap:0;margin-left:-20px;clip-path:inset(0 0 0 20px)}#list .meta>*{padding-left:20px;position:relative}#list .by::after,#list .meta .tag::after{content:none}#list .meta .tag::before{content:'·';position:absolute;left:0;width:20px;text-align:center}
 #list .pic .av{width:100%!important;height:100%!important;border-radius:0}
+/* başlık satırı her yazı tipinde tam 32 px kalsın, yoksa defter çizgisi kayar */
+#list .t{line-height:32px;font-family:var(--type)}#list .t a{display:block;width:fit-content}
