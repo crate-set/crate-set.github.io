@@ -242,3 +242,19 @@ body.vset .lt{display:none}
 /* geçişler */
 .ghostScr{position:absolute;inset:0;z-index:4;pointer-events:none}
 #mixes .pic{transform-origin:50% 100%}
+
+/* playlistler: dört kapak, açılınca çizgili kağıtta şarkılar */
+#pls{margin-top:72px;scroll-margin-top:24px}#pls .bar{margin:0 0 4px}#plsAll{display:none}body.vpls #plsAll{display:inline-flex}
+body.vset #pls{display:none}body.vpls main>:not(#pls){display:none}body.vpls #pls{display:block;margin-top:0}
+#plc{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(4,1fr);gap:16px}
+.cov{display:block;width:100%;padding:0;border:0;background:none;line-height:0;border-radius:3px;overflow:hidden;box-shadow:0 0 0 1px #3a3a3c}
+.cov svg{width:100%;height:auto}.cov text{word-spacing:.12em;font:800 30px var(--ui);letter-spacing:-.03em}
+.cov:hover,.cov[aria-expanded=true]{box-shadow:0 0 0 2px var(--bg),0 0 0 4px #fff}
+#plc p{margin:9px 0 0;font-size:13px;line-height:1.45;color:var(--ink);font-weight:600}#plc p span{display:block;color:var(--mute);font-weight:400}
+#plc .now p::before{content:'';display:inline-block;width:7px;height:7px;margin-inline-end:7px;border-radius:50%;background:#fff;vertical-align:1px}
+#plo{--m:54px;margin-top:24px;padding:32px 20px 32px 0;background:linear-gradient(90deg,transparent var(--m),#a9a9ad var(--m) calc(var(--m) + 1px),transparent calc(var(--m) + 1px)),repeating-linear-gradient(transparent 0 31px,#d9d9da 31px 32px),#f5f5f3}
+.ploh{display:flex;flex-wrap:wrap;align-items:flex-start;gap:0 10px;padding-left:68px;margin-bottom:32px}.ploh>div{flex:1 1 220px}
+#plo .ploh p{margin:0;color:var(--mute);font-size:14px}.paper .ploh .go{background:#000;border-color:#000;color:#fff}.ploh .ghost{margin-top:10px}
+#plo li{display:grid;grid-template-columns:42px minmax(0,1fr) 40px;gap:0 12px;margin-right:-20px;padding-right:20px}#plo .ct{color:var(--mute);font:500 14px/32px var(--type);text-align:end}#plo li.on{background:#141415}#plo li.on *{color:#fff}#plo .bp{color:var(--mute);font:400 14px/32px var(--type);text-align:end;font-variant-numeric:tabular-nums}
+#plo button.cn{padding:0 0 0 14px;color:var(--mute);overflow-wrap:anywhere;border:0;background:none;font:400 14px/32px var(--type);text-align:start}#plo .cn b{color:var(--ink);font-weight:600}#plo button:focus-visible{outline-offset:-2px;outline-color:#000}#plo button.cn:hover b{text-decoration:underline;text-underline-offset:4px}
+@media(max-width:560px),(min-width:680px) and (max-width:860px){#plc{grid-template-columns:1fr 1fr;gap:20px 14px}#plo{padding-right:12px}#plo li{margin-right:-12px;padding-right:12px}}

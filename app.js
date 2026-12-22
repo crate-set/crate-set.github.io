@@ -134,7 +134,7 @@ function play(id){
   podGo('now');render();
 }
 function stop(){cur=null;mix=null;markMix();queue=[];setPlaying(false);spStop();$('pframe').src='about:blank';document.body.classList.remove('pl');podHome();render()}
-const step=d=>{if(!cur)return;if(mix)return mixStep(d);let i=queue.indexOf(cur);for(let n=0;n<queue.length;n++){i+=d;if(i<0||i>=queue.length)return;const s=songs.find(x=>x.id===queue[i]);if(s&&embedOf(s.url))return play(s.id)}};
+const step=d=>{if(!cur)return;if(mix)return mixStep(d);const n=plNow();if(n)return playPl(n.p.id,n.i+d);let i=queue.indexOf(cur);for(let n=0;n<queue.length;n++){i+=d;if(i<0||i>=queue.length)return;const s=songs.find(x=>x.id===queue[i]);if(s&&embedOf(s.url))return play(s.id)}};
 function setPlaying(v){playing=v;document.body.classList.toggle('on',v);for(const b of[$('wPlay'),$('mPlay')])b.setAttribute('aria-label',v?'Pause':'Play')}
 function toggle(){
   if(!cur){$('playAll').click();return}
@@ -383,6 +383,7 @@ const MENUS={
     {t:'All tracks',r:songs.length||'',go:()=>podGo('songs')},
     {t:'Sets',r:djsets.length||'',go:()=>podGo('sets')},
     {t:'Energy flow',go:()=>podGo('flows')},
+    {t:'Playlists',r:PLAYLISTS.length,go:()=>podGo('pls')},
     {t:'Fresh sets',r:MIXES.length,go:()=>podGo('mixes')},
     {t:'Shuffle',go(){const q=songs.filter(s=>embedOf(s.url));for(let i=q.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[q[i],q[j]]=[q[j],q[i]]}if(q[0]){queue=q.map(x=>x.id);play(q[0].id)}}},
     {t:'Drop your track',go(){if(draft)closeDraft();if(curSet){curSet=null;drawSets();render()}goTo('add');setTimeout(()=>$('url').focus({preventScroll:true}),calm?0:450)}},
@@ -398,6 +399,7 @@ function podGo(k,id){if(top_().k===k&&top_().id===id)return;slide(1);if(k==='now
 function podBack(){slide(-1);if(pod.length>1)pod.pop();else if(cur)pod=[{k:'home',i:0}];drawPod();follow()}
 function podHome(){slide(-1);pod=[{k:'home',i:0}];drawPod()}
 function drawPod(){
+  markPl();
   const v=top_(),now=v.k==='now'&&cur;
   $('lnow').inert=!now;$('lmenu').hidden=!!now;const home=!now&&(v.k==='home'||v.k==='now');$('pod').classList.toggle('home',home);if(home)art();
   if(now){drawFlow(null);podRows=[];podKey='now';$('lcdT').textContent=$('ptitle').textContent;return}
@@ -409,7 +411,7 @@ function drawPod(){
 }
 function podMove(d){
   const v=top_();
-  if(v.k==='now'){if(mix){podGo('mix',mix.id);top_().i=Math.max(0,mixAt)}else pod.push({k:'songs',i:0});drawPod();return}
+  if(v.k==='now'){if(mix){podGo('mix',mix.id);top_().i=Math.max(0,mixAt)}else if(plNow()){const n=plNow();podGo('plx',n.p.id);top_().i=n.i}else pod.push({k:'songs',i:0});drawPod();return}
   const n=Math.max(0,Math.min(podRows.length-1,v.i+d));if(n!==v.i){v.i=n;if(navigator.vibrate)try{navigator.vibrate(4)}catch{}drawPod()}
 }
 function podSel(){if(top_().k==='now'){toggle();return}const r=podRows[top_().i];r&&r.go()}
@@ -476,11 +478,11 @@ function follow(){
   const {k,id}=top_();if(draft||k==='now'||k==='make')return;
   const f=k==='mixes'||k==='mix',s=(k==='set'||k==='flow')&&id||null,was=document.body.classList.contains('vfresh');
   if(was&&!f)mixOpen='';
-  freshOnly(f,k==='mix'?id:'');if(was&&!f)drawMixes();
+  freshOnly(f,k==='mix'?id:'');plsOnly(k==='pls'||k==='plx',k==='plx'?id:'');if(was&&!f)drawMixes();
   if(curSet!==s||k==='songs'||k==='flow'&&!s){curSet=s;if(!s)filter='all';drawSets();render()}
   if(k!=='home'&&innerWidth>=680&&scrollY>0)scrollTo({top:0,behavior:calm?'auto':'smooth'});
 }
-$('sets').addEventListener('click',()=>freshOnly(false));$('newSet').addEventListener('click',()=>freshOnly(false));
+$('sets').addEventListener('click',()=>{freshOnly(false);plsOnly(false)});$('newSet').addEventListener('click',()=>{freshOnly(false);plsOnly(false)});
 $('freshAll').addEventListener('click',()=>{podHome();follow()});
 // ---- haftanın teması
 let theme='';
@@ -662,8 +664,52 @@ function runSlide(s){
   }
 }
 
+const PLAYLISTS=[{"id":"warm","name":"Warm-up","sub":"Low and unhurried, for the first hour.","sp":"https://open.spotify.com/playlist/4MyNraBKhpT566DidqYO67","t":[[115,"Camel Power Club","Oboe","3IRON3rRIf2WJwejIbaehd"],[117,"Kazy Lambist","On You","6EZWwoSA0gaOM2Y9SVm6Gu"],[119,"Eden Shalev","Papi (Bhabi)","2jxJzUWxqX2fnQTD9lmi2x"],[120,"Rampa, chuala, Keinemusik","Les Gout","0ko0sZ5hNieT3LRq2lOGl3"],[120,"Nico Morano, Mewhy","Juno Love","3FLkS2oPHsvaQUBRCU7pFc"],[120,"Samm, Ajna","Does It Matter (Ajna Remix)","6yD4nL8def39R3QplxYGo5"],[121,"Marten Lou","Your Body","1NKjc6bRHutPoaVtYclFC3"],[122,"Tripolism, Mahmut Orhan","Move On","2hRd8sG0Qx15VNx4Jk8E7u"],[123,"Xinobi, Vaarwell, Rampa","Far Away Place (Rampa Remix)","4SpESjSScmJyuMamD9MKOL"],[123,"Megablast, atsou, Eribertho Cruz","Vamos (Atsou Remix)","1hVMdEq9gNfGNKFAevCRL0"]]},{"id":"sunset","name":"Sunset","sub":"Melodic and warm, while there is still light.","sp":"https://open.spotify.com/playlist/7468NXwprkWtffNo8yfkZl","t":[[120,"RÜFÜS DU SOL","Until the Sun Needs to Rise","1VJgMkxFY3JSgiUWZNeycd"],[120,"Adam Port, Stryv, Keinemusik, Orso, Malachiii","Move","1BJJbSX6muJVF2AK7uH1x4"],[120,"Monolink","Sirens","2Nsz5vf1G6jxQs9JdKkTaT"],[120,"&ME, Black Coffee, Keinemusik","The Rapture Pt.III","200DiJQhDi69nkGXOrrJgn"],[121,"Naomi Sharon, Marten Lou","Another Life (Marten Lou Remix)","5EtqS2ue330CHHO1b9AHYS"],[122,"Caiiro, AWEN, Adam Port","Your Voice (Adam Port Remix)","1Rv6Lfdcny3Avjmpm4W4YM"],[122,"Jan Blomqvist, Ben Böhmer","The Space In Between (Ben Böhmer Remix)","6QcU4iwfLjjsrW7zsqyc1D"],[122,"Moderat, Rampa, &ME","More Love (Rampa &ME Remix)","70ofkwt6aIb4bPQ51OQMQO"],[123,"Adriatique, WhoMadeWho","Miracle","0aVrpFRLlrd5zVyPXWP3mS"],[123,"Tinlicker, Helsloot","Because You Move Me","05GvwwTLLID738BbKN1ze0"]]},{"id":"peak","name":"Peak time","sub":"House and tech house with the lights off.","sp":"https://open.spotify.com/playlist/2IgwIr4ROM1FOf2XLoD5YR","t":[[127,"Prospa, RAHH","This Rhythm","4NtQwxR7o3ixPVKLyOTS66"],[127,"Biscits, Camden Cox","365","5roFM0I1K6um2yIYL6kGq2"],[128,"Michael Bibi, KinAhau, Audio Bullys","Different Side","76Lq3l4TEzt2javAjXezAr"],[128,"PAWSA","TOO COOL TO BE CARELESS","6KqM3xmPIDonsTjCSGrrr5"],[128,"James Hype","Lose Control","3DLWVhaowApIGw1JnJj6GS"],[128,"Mau P","Your Mind Is Dirty","7B69sTCwpJdVtoe6WwMc5q"],[130,"Kolter","Trapped","7LhaYxesZoZQ8b9WJGuLDx"],[130,"KETTAMA, Prospa","I Believe","6oezzvqFntOUamuBZPixLx"],[134,"Odd Mob, OMNOM","Losing Control","4LwxeWSBu0LQtEyGLb6FVP"],[134,"Dom Dolla","girl$","46N3FCKFABRjNoNBVq4osr"]]},{"id":"after","name":"After hours","sub":"Darker and longer, for whoever stays.","sp":"https://open.spotify.com/playlist/6zQRGIoFmiqvj0s3yyXGCg","t":[[120,"Adriatique, Marino Canal, Delhia De France","Home","6jYXP1jrYIHkEYglFgeL2Q"],[120,"Monolink, Innellea","Under Dark (Innellea Remix)","5nHc8CmiPllMzHbJhhx3KS"],[122,"RÜFÜS DU SOL","Innerbloom","6CGMZijOAZvTXG21T8t6R0"],[124,"Monolink, ARTBAT","Return to Oz (ARTBAT Remix)","0gwNGHcBRYtF7mvgUczVo1"],[124,"Kosheen, Tinlicker","Hide U (Tinlicker Remix)","5r43Rwy2cBKF6HQYIS41Bw"],[125,"ARTBAT, WhoMadeWho","Closer","1rGnpPG0QHfqjDgM8cIf4A"],[125,"RÜFÜS DU SOL, Anyma","Alive (Anyma Remix)","51a3PbfoqGIQsqZXKd2YWf"],[126,"Jimi Jules, Anyma, Cassian","My City's On Fire (Anyma & Cassian Remix)","30sR2mBD6VIUk1w93XDMOL"],[127,"Emmit Fenn, Rebūke","The Chase (Rebūke Remix)","2cwfGkfp1XWdfCuPcMjWnK"],[129,"Loofy, Anyma, Layton Giordani","Last Night (Anyma x Layton Giordani Remix)","22hOKPKTAegLoLJKM33K4a"]]}];
+// ---- playlistler: aynı disk gecenin dört anında (doğar, batar, tepede, tutulur)
+const plById=id=>PLAYLISTS.find(p=>p.id===id);
+const plNow=()=>{const m=/^pl:(\w+):(\d+)$/.exec(cur||'');return m&&{p:plById(m[1]),i:+m[2]}};
+const COVER={
+  warm:()=>{let s='<rect width="300" height="300" fill="#1b1b1d"/>';for(let y=150,g=3;y<300;y+=g,g+=1.7){const w=Math.sqrt(Math.max(0,118*118-(y-262)**2));if(w)s+=`<path d="M${150-w} ${y}H${150+w}" stroke="#e9e9eb" stroke-width="${(1+(y-150)/42).toFixed(2)}"/>`}return s},
+  sunset:()=>{let s='<rect width="300" height="300" fill="#d4d5d8"/><path d="M32 206A118 118 0 0 1 268 206Z" fill="#0b0b0c"/>';for(let i=0;i<7;i++){const w=112-i*15;s+=`<path d="M${150-w} ${217+i*11}H${150+w}" stroke="#0b0b0c" stroke-width="${6-i*.75}"/>`}return s},
+  peak:()=>{let s='<rect width="300" height="300" fill="#f4f4f5"/><circle cx="150" cy="172" r="118" fill="#0b0b0c"/>';for(let r=112;r>44;r-=4.5)s+=`<circle cx="150" cy="172" r="${r}" fill="none" stroke="#f4f4f5" stroke-width="${r%9<4.5?1.5:.7}"/>`;return s+'<circle cx="150" cy="172" r="36" fill="#f4f4f5"/><circle cx="150" cy="172" r="5" fill="#0b0b0c"/>'},
+  after:()=>'<rect width="300" height="300" fill="#000"/><circle cx="150" cy="172" r="118" fill="#f4f4f5"/><circle cx="156" cy="167" r="115" fill="#000"/>'
+};
+const coverSvg=p=>`<svg viewBox="0 0 300 300" aria-hidden="true">${COVER[p.id]()}<text x="20" y="43" fill="${p.id==='warm'||p.id==='after'?'#f4f4f5':'#0b0b0c'}">${esc(p.name)}</text></svg>`;
+let plOpen='';
+function drawPl_(){
+  const n=plNow();
+  $('plc').innerHTML=PLAYLISTS.map(p=>`<li><button type="button" class="cov" data-pl="${p.id}" aria-expanded="${plOpen===p.id}" aria-controls="plo" aria-label="${esc(p.name)}, ${p.t.length} tracks">${coverSvg(p)}</button><p>${p.t.length} tracks <span>${p.t[0][0]}–${p.t[p.t.length-1][0]} BPM</span></p></li>`).join('');
+  const p=plById(plOpen);$('plo').hidden=!p;
+  $('plo').innerHTML=p?`<div class="ploh"><div><h2>${esc(p.name)}</h2><p>${esc(p.sub)}</p></div><button type="button" class="ghost go" data-pp="${p.id}"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z"/></svg>Play</button>${p.sp?`<a class="ghost" href="${esc(p.sp)}" target="_blank" rel="noopener">Open in Spotify</a>`:''}</div>
+    <ol>${p.t.map((t,i)=>`<li data-i="${i}"><span class="ct">${i+1}</span><button type="button" class="cn" data-pi="${i}"><b>${esc(t[2])}</b> ${esc(t[1])}</button><span class="bp">${t[0]}</span></li>`).join('')}</ol>`:'';
+  markPl();
+}
+function markPl(){const n=plNow();
+  for(const l of $('plo').querySelectorAll('ol li'))l.classList.toggle('on',!!n&&n.p.id===plOpen&&+l.dataset.i===n.i);
+  for(const b of $('plc').querySelectorAll('.cov'))b.parentNode.classList.toggle('now',!!n&&n.p.id===b.dataset.pl)}
+function playPl(id,i=0){
+  const p=plById(id),t=p.t[i];if(!t)return;
+  const url='https://open.spotify.com/track/'+t[3];
+  cur='pl:'+id+':'+i;queue=[];mix=null;markMix();setPlaying(false);
+  document.body.classList.add('pl');$('pod').dataset.k='sp';$('pod').classList.remove('big');
+  spPlay(embedOf(url));
+  $('ptitle').textContent=$('mTitle').textContent=t[2]+' – '+t[1];
+  $('pinfo').textContent=(i+1)+' / '+p.t.length+' · '+p.name;$('popen').href=url;
+  podGo('now');render();
+}
+$('plc').addEventListener('click',e=>{const b=e.target.closest('[data-pl]');if(!b)return;const id=b.dataset.pl;
+  plOpen=plOpen===id?'':id;drawPl_();$('plc').querySelector(`[data-pl="${id}"]`).focus({preventScroll:true});
+  if(plOpen){if(!calm)$('plo').animate([{clipPath:'inset(0 0 100% 0)'},{clipPath:'inset(0 0 0 0)'}],{duration:420,easing:EASE});$('plo').scrollIntoView({block:'nearest',behavior:calm?'auto':'smooth'})}});
+$('plo').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.pp)playPl(b.dataset.pp);else playPl(plOpen,+b.dataset.pi)});
+$('plsAll').addEventListener('click',()=>{podHome();follow()});
+function plsOnly(on,id){document.body.classList.toggle('vpls',on);if(on&&plOpen!==(id||'')){plOpen=id||'';drawPl_()}}
+Object.assign(MENUS,{
+  pls:()=>({t:'Playlists',rows:PLAYLISTS.map(p=>({t:p.name,r:p.t.length,on:(plNow()||{}).p===p,go:()=>podGo('plx',p.id)}))}),
+  plx:id=>{const p=plById(id),n=plNow();return{t:p.name,rows:p.t.map((t,i)=>({t:t[2],r:t[0],on:!!n&&n.p===p&&n.i===i,go:()=>playPl(id,i)}))}}
+});
+
 drawPick();drawVibe();drawAv();render();
-drawMixes();mixCovers();
+drawMixes();drawPl_();mixCovers();
 (async()=>{
   if(admin){try{isAdmin=!!(await rpc('enerji_check_admin',{p_admin:admin}))}catch{}if(!isAdmin){admin='';store.set('enerji.admin','')}}
   drawAdmin();
