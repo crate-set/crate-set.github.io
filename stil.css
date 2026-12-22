@@ -223,3 +223,18 @@ body.vset #fresh{display:none}
 body.vfresh main>:not(#fresh){display:none}body.vfresh #fresh{display:block;margin-top:0}
 body.vmix #mixes>li:not(.pickd),body.vmix .pickd>[data-mo]{display:none}
 .pod.big[data-k=sc] #pframe{height:calc(var(--scr,210px) - 40px)}.pod.big[data-k=sc] .nowT{display:none}
+
+/* liste başlığı, sıralama ve filtre sekmeleri */
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.lh{flex-wrap:nowrap;margin:44px 0 4px}.lh b{font-size:28px;min-width:0}.lh small{font:500 18px/1 var(--ui);letter-spacing:0;color:var(--mute);margin-inline-start:5px;font-variant-numeric:tabular-nums}
+.lh .ghost{flex:none;padding:0 18px 0 13px}
+.lt{display:flex;flex-wrap:wrap;align-items:center;gap:0 18px}
+.lk{display:inline-flex;align-items:center;min-height:44px;padding:0;border:0;background:none;color:var(--mute);font:500 14px var(--ui);text-decoration:none;white-space:pre}.lk:hover{color:var(--ink);text-decoration:underline;text-underline-offset:4px}
+#sort{appearance:none;margin-inline-start:auto;min-height:44px;padding:0 18px 0 0;border:0;border-radius:0;color:var(--ink);font:600 14px var(--ui);text-align:end;text-align-last:end;cursor:pointer;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23fff' stroke-width='1.6'/%3E%3C/svg%3E") right center/10px 6px no-repeat}#sort option{background:#1c1c1e;color:#fff}
+#chips{flex-wrap:nowrap;gap:22px;margin:4px 0 0;overflow-x:auto;scrollbar-width:none;-webkit-mask:linear-gradient(90deg,#000 calc(100% - 36px),transparent);mask:linear-gradient(90deg,#000 calc(100% - 36px),transparent);padding-inline-end:36px}#chips::-webkit-scrollbar{display:none}
+#chips .chip{flex:none;padding:0;border:0;border-bottom:2px solid transparent;border-radius:0;background:none;color:var(--mute);font-size:15px;white-space:nowrap}
+#chips .chip:hover{color:var(--ink)}#chips .chip.on{color:var(--ink);border-color:var(--ink)}#chips .chip b{font:500 13px var(--ui);color:var(--mute);margin-inline-start:3px}
+#chips .chip:focus-visible{outline-offset:-3px}
+@media(max-width:679px){#chips{margin-inline-end:-16px}}
+body.vset .lt{display:none}
+@media(max-width:999px){.wd{display:none}}

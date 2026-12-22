@@ -88,9 +88,9 @@ function render(){
   if(drag)return;
   drawPod();
   const rows=visible();
-  $('count').textContent=songs.length?nT(songs.length):'Tracks';
+  $('count').innerHTML=(filter==='all'?'Tracks':filter==='set'?'In the set':SETS[filter])+(songs.length?` <small>${rows.length}<span class="vh"> tracks</span></small>`:'');
   const cnt=k=>k==='all'?songs.length:k==='set'?songs.filter(s=>s.picked).length:songs.filter(s=>setsOf(s).includes(k)).length;
-  $('chips').innerHTML=[['all','All'],['set','In the set'],...Object.entries(SETS)].filter(([k])=>k==='all'||k===filter||cnt(k)>0).map(([k,l])=>`<button type="button" class="chip${filter===k?' on':''}" data-f="${k}">${l} <b>${cnt(k)}</b></button>`).join('');
+  $('chips').innerHTML=[['all','All'],['set','In the set'],...Object.entries(SETS)].filter(([k])=>k==='all'||k===filter||cnt(k)>0).map(([k,l])=>`<button type="button" class="chip${filter===k?' on':''}" data-f="${k}" aria-pressed="${filter===k}">${l} <b>${cnt(k)}</b></button>`).join('');
   const focusId=document.activeElement&&document.activeElement.classList.contains('rt')?document.activeElement.dataset.id:null;
   if(!rows.length){$('list').innerHTML=`<li class="empty" style="display:block">${songs.length?'No tracks in this filter.':(ready?'No tracks yet. Drop the first link!':'Loading…')}</li>`;return}
   $('list').innerHTML=rows.map(s=>{
@@ -273,7 +273,7 @@ async function load(){
 }
 
 $('sort').addEventListener('change',render);
-$('chips').addEventListener('click',e=>{const b=e.target.closest('[data-f]');if(!b)return;filter=b.dataset.f;render()});
+$('chips').addEventListener('click',e=>{const b=e.target.closest('[data-f]');if(!b)return;filter=b.dataset.f;render();const y=[...$('chips').children].find(x=>x.dataset.f===filter);if(y){y.focus({preventScroll:true});y.scrollIntoView({block:'nearest',inline:'center',behavior:calm?'auto':'smooth'})}});
 $('copy').addEventListener('click',async()=>{
   const lines=visible().map((s,i)=>[`${i+1}.`,s.title||'',s.genre||'',s.bpm?Math.round(s.bpm)+' BPM':'',keyText(s.music_key),setsOf(s).map(k=>SETS[k]).join(', '),s.stars?'energy '+s.stars:'',s.name?'('+s.name+')':'',s.url].filter(Boolean).join(' · '));
   try{await navigator.clipboard.writeText(lines.join('\n'));msg(nT(lines.length)+' copied.')}catch{msg('Couldn\'t copy.')}
