@@ -126,7 +126,7 @@ function play(id){
   if(!e){const n=queue[queue.indexOf(id)+1];if(n&&n!==id){queue=queue.filter(q=>q!==id);return play(n)}return}
   cur=id;mix=null;markMix();setPlaying(false);
   document.body.classList.add('pl');
-  $('pod').dataset.k=e.k;
+  $('pod').dataset.k=e.k;$('pod').classList.remove('big');
   if(e.k==='sp')spPlay(e);else{spStop();const f=$('pframe');f.hidden=false;f.src=e.src}
   $('ptitle').textContent=$('mTitle').textContent=s.title||s.genre||'just listen';
   $('pinfo').textContent=(queue.indexOf(id)+1)+' / '+queue.length+' · '+platform(s.url);
@@ -389,7 +389,7 @@ const MENUS={
     ...(plUrl?[{t:'Spotify playlist',r:'↗',go:()=>window.open(plUrl,'_blank','noopener')}]:[])]}),
   songs:()=>{const q=songs.slice().sort((a,b)=>(b.stars||0)-(a.stars||0));return{t:'All tracks',rows:q.map(s=>songRow(s,q)),none:ready?'No tracks yet':'Loading…'}},
   sets:()=>({t:'Sets',rows:[{t:'+ New set',go(){freshOnly(false);openDraft(null);goTo('builder')}},...djsets.map(d=>({t:d.name,r:nSongs(d),go:()=>podGo('set',d.id)}))]}),
-  mixes:()=>({t:'Fresh sets',rows:MIXES.map(m=>({t:m.dj,r:m.t.length,on:mix===m,go:()=>podGo('mix',m.id)}))}),
+  mixes:()=>({t:'Fresh sets',rows:MIXES.map(m=>({t:m.dj,r:m.t.length,on:mix===m,go(){podGo('mix',m.id);if(mix===m)podGo('now');else playMix(m.id)}}))}),
   mix:id=>{const m=mixById(id);return{t:m.dj,rows:m.t.map((t,i)=>({t:mixName(t),r:t[0]===null?'':clock(t[0]),on:mix===m&&mixAt===i,go:()=>playMix(id,t[0]===null?-1:i)}))}},
   set:id=>{const d=djsets.find(x=>x.id===id);if(!d)return{t:'Set',rows:[],none:'This set was deleted'};const q=d.song_ids.map(byId).filter(Boolean);return{t:d.name,rows:q.map(s=>songRow(s,q)),none:'This set is empty'}}
 };
@@ -409,7 +409,7 @@ function drawPod(){
 }
 function podMove(d){
   const v=top_();
-  if(v.k==='now'){pod.push({k:'songs',i:0});drawPod();return}
+  if(v.k==='now'){if(mix){podGo('mix',mix.id);top_().i=Math.max(0,mixAt)}else pod.push({k:'songs',i:0});drawPod();return}
   const n=Math.max(0,Math.min(podRows.length-1,v.i+d));if(n!==v.i){v.i=n;if(navigator.vibrate)try{navigator.vibrate(4)}catch{}drawPod()}
 }
 function podSel(){if(top_().k==='now'){toggle();return}const r=podRows[top_().i];r&&r.go()}
@@ -597,10 +597,10 @@ const mixPos=s=>{let r=-1;mix.t.forEach((t,i)=>{if(t[0]!==null&&t[0]<=s)r=i});re
 function playMix(id,i=-1){
   const m=mixById(id),same=mix===m,s=i>=0?m.t[i][0]||0:0,e=embedOf(m.url),f=$('pframe');
   mix=m;mixAt=i>=0?i:mixPos(0);mixT=s;cur='mix:'+id;queue=[];
-  document.body.classList.add('pl');spStop();$('pod').dataset.k=e.k;f.hidden=false;
+  document.body.classList.add('pl');spStop();$('pod').dataset.k=e.k;$('pod').classList.toggle('big',e.k==='sc');f.hidden=false;
   const yt=(func,args)=>f.contentWindow.postMessage(JSON.stringify({event:'command',func,args}),'https://www.youtube.com');
   if(same&&e.k==='yt'){yt('seekTo',[s,true]);yt('playVideo',[])}
-  else{setPlaying(false);f.src=e.src+(e.k==='yt'&&s?'&start='+s:'')}
+  else{setPlaying(false);f.src=e.k==='sc'?e.src.replace('visual=false','visual=true'):e.src+(s?'&start='+s:'')}
   $('pinfo').textContent=m.at;$('popen').href=m.url;
   podGo('now');render();markMix();
 }

@@ -38,14 +38,16 @@ h1{margin:0;line-height:0}h1 .logo{width:158px;height:auto;fill:#fff}
 .buds{filter:drop-shadow(0 6px 6px rgba(0,0,0,.6))}
 
 /* çalar: eloksallı alüminyum ön yüz, parlak çelik kenar */
-.pod{position:relative;width:300px;max-width:100%;height:506px;margin:0 auto;padding:17px 16px 0;border-radius:23px;
+.pod{position:relative;width:300px;max-width:100%;height:calc(296px + var(--scr,210px));margin:0 auto;padding:17px 16px 0;border-radius:23px;
 background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='1.1' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .13 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E"),linear-gradient(100deg,#c3c4c7 0,#d9dadc 22%,#e6e7e9 46%,#d3d4d7 72%,#b7b8bc 100%);
 box-shadow:inset 0 0 0 1px rgba(255,255,255,.55),inset 0 2px 1px rgba(255,255,255,.75),inset 0 -2px 2px rgba(0,0,0,.18),0 0 0 1px #77787b,0 0 0 2.5px #d8d9db,0 0 0 3.5px #58595c,0 2px 3px 3px rgba(0,0,0,.6),0 38px 46px -16px rgba(0,0,0,.9),0 14px 22px -4px rgba(0,0,0,.6)}
 .lcd{border-radius:5px;overflow:hidden;color:#000;background:#fff;font-family:var(--dev);box-shadow:0 0 0 6px #0a0a0b,0 0 0 7px #55565a,0 1px 0 7px rgba(255,255,255,.75);margin:0 2px}
 .lcdTop{display:grid;grid-template-columns:20px 1fr 20px;align-items:center;height:26px;padding:0 6px;border-bottom:1px solid #8d8d90;background:linear-gradient(#fdfdfd,#dcdcde 50%,#c4c4c7);font-size:14px;font-weight:700}
 .lcdTop span{grid-column:2;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.lcdTop .ic{grid-column:3;width:14px;height:14px;justify-self:end;visibility:hidden}body.pl .lcdTop .ic{visibility:visible}
 .lcdTop .p1{display:none}.lcdTop .p2{display:inline}body.on .lcdTop .p1{display:inline}body.on .lcdTop .p2{display:none}
-.lcdBody{position:relative;height:210px}
+.lcdBody{position:relative;height:var(--scr,210px)}
+/* YouTube oynatıcısı küçültülmüş çalarda da 200 pikselin altına inmesin */
+@media(min-width:680px) and (max-width:999px){.pod{--scr:252px}}@media(max-width:679px){.pod{--scr:224px}}
 #lmenu{position:absolute;inset:0;z-index:2;margin:0;padding:0;list-style:none;overflow:auto;scrollbar-width:none;background:#fff}
 .pod.home #lmenu{right:44%;box-shadow:3px 0 8px rgba(0,0,0,.45)}
 #lart{display:none;position:absolute;inset:0 0 0 56%;z-index:1;overflow:hidden;background:linear-gradient(160deg,#4a4a4c,#0c0c0d)}.pod.home #lart{display:block}
@@ -58,7 +60,7 @@ box-shadow:inset 0 0 0 1px rgba(255,255,255,.55),inset 0 2px 1px rgba(255,255,25
 #lmenu .sel{background:linear-gradient(#6d6d70,#3a3a3c 50%,#262628);color:#fff}#lmenu .sel small{color:#fff}
 #lmenu .none{padding:84px 16px;text-align:center;font-size:14px;color:#6a6a6e}
 #lnow{height:100%;display:flex;flex-direction:column}
-#pframe,#spBox iframe{display:block;width:100%;border:0}#pframe{height:210px;background:#000}
+#pframe,#spBox iframe{display:block;width:100%;border:0}#pframe{height:var(--scr,210px);background:#000}
 .pod[data-k=sp] #pframe,#spBox{height:152px}.pod[data-k=sc] #pframe{height:138px}
 .nowT{display:none}.pod[data-k=sc] .nowT{display:flex;align-items:center;padding:0 9px;height:30px;font-size:13px;color:#6a6a6e}.nowT b{display:none}
 .nowB{display:none;justify-content:space-between;align-items:center;flex:1;padding:0 9px}
@@ -220,3 +222,4 @@ body.vset #fresh{display:none}
 #freshAll{display:none}body.vfresh #freshAll{display:inline-flex}
 body.vfresh main>:not(#fresh){display:none}body.vfresh #fresh{display:block;margin-top:0}
 body.vmix #mixes>li:not(.pickd),body.vmix .pickd>[data-mo]{display:none}
+.pod.big[data-k=sc] #pframe{height:calc(var(--scr,210px) - 40px)}.pod.big[data-k=sc] .nowT{display:none}
