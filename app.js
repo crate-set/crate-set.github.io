@@ -676,13 +676,17 @@ const COVER={
 };
 const coverSvg=p=>`<svg viewBox="0 0 300 300" aria-hidden="true">${COVER[p.id]()}<text x="20" y="43" fill="${p.id==='warm'||p.id==='after'?'#f4f4f5':'#0b0b0c'}">${esc(p.name)}</text></svg>`;
 let plOpen='';
+// Spotify düğmesi yalnızca liste herkese açıksa görünür: gizli listede Spotify adres bilgisi vermez
+const plPub={};
+async function plCheck(p){if(!p||!p.sp||plPub[p.id])return;try{plPub[p.id]=(await fetch('https://open.spotify.com/oembed?url='+encodeURIComponent(p.sp))).ok}catch{}
+  const a=$('plo').querySelector('.ploh a');if(a&&plOpen===p.id)a.hidden=!plPub[p.id]}
 function drawPl_(){
   const n=plNow();
   $('plc').innerHTML=PLAYLISTS.map(p=>`<li><button type="button" class="cov" data-pl="${p.id}" aria-expanded="${plOpen===p.id}" aria-controls="plo" aria-label="${esc(p.name)}, ${p.t.length} tracks">${coverSvg(p)}</button><p>${p.t.length} tracks <span>${p.t[0][0]}–${p.t[p.t.length-1][0]} BPM</span></p></li>`).join('');
   const p=plById(plOpen);$('plo').hidden=!p;
-  $('plo').innerHTML=p?`<div class="ploh"><div><h2>${esc(p.name)}</h2><p>${esc(p.sub)}</p></div><button type="button" class="ghost go" data-pp="${p.id}"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z"/></svg>Play</button>${p.sp?`<a class="ghost" href="${esc(p.sp)}" target="_blank" rel="noopener">Open in Spotify</a>`:''}</div>
+  $('plo').innerHTML=p?`<div class="ploh"><div><h2>${esc(p.name)}</h2><p>${esc(p.sub)}</p></div><button type="button" class="ghost go" data-pp="${p.id}"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z"/></svg>Play</button>${p.sp?`<a class="ghost"${plPub[p.id]?'':' hidden'} href="${esc(p.sp)}" target="_blank" rel="noopener">Open in Spotify</a>`:''}</div>
     <ol>${p.t.map((t,i)=>`<li data-i="${i}"><span class="ct">${i+1}</span><button type="button" class="cn" data-pi="${i}"><b>${esc(t[2])}</b> ${esc(t[1])}</button><span class="bp">${t[0]}</span></li>`).join('')}</ol>`:'';
-  markPl();
+  markPl();plCheck(p);
 }
 function markPl(){const n=plNow();
   for(const l of $('plo').querySelectorAll('ol li'))l.classList.toggle('on',!!n&&n.p.id===plOpen&&+l.dataset.i===n.i);
