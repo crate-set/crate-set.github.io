@@ -101,7 +101,7 @@ function render(){
     return `<li data-id="${esc(s.id)}"${s.id===cur?' class="now"':''}>
       <div class="pic" role="button" tabindex="0" aria-label="Play">${covers[s.url]?`<img src="${esc(covers[s.url])}" alt="" width="60" height="60" loading="lazy">`:avSvg('nota',60).replace(/--avc:[^;]+/,'--avc:var(--off)')}</div>
       <div class="t">${safe?`<a href="${esc(s.url)}" target="_blank" rel="noopener">${title} <span class="open"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z"/></svg>${s.title||s.genre?'play':''}</span></a>`:title}
-        <div class="meta">${s.picked?'<span class="tag in">In the set</span>':''}<span class="tag">${esc(platform(s.url))}</span>${s.title&&s.genre?`<span class="tag gn">${esc(s.genre)}</span>`:''}${setsOf(s).map(k=>`<span class="tag vb">${SETS[k]}</span>`).join('')}${avSvg(s.avatar,20)}added by ${who}</div>
+        <div class="meta">${s.picked?'<span class="tag in">In the set</span>':''}<span class="tag">${esc(platform(s.url))}</span>${s.title&&s.genre?`<span class="tag gn">${esc(s.genre)}</span>`:''}${sound(s)}${setsOf(s).map(k=>`<span class="tag vb">${SETS[k]}</span>`).join('')}${avSvg(s.avatar,20)}added by ${who}</div>
         ${s.note?`<div class="nt">${esc(String(s.note).slice(0,160))}</div>`:''}</div>
       <div class="rate">${rater(n,s.id,s.mine)}</div>
       <div class="acts">${isAdmin?`<button class="ghost sm${s.picked?' on':''}" data-pk="${esc(s.id)}">${s.picked?'Remove from set':'Add to set'}</button>`:''}${(s.mine||isAdmin)?`<button class="del" data-del="${esc(s.id)}">Remove</button>`:''}</div>
@@ -267,14 +267,14 @@ async function load(){
     const rows=await rpc('enerji_list',{p_token:token});
     songs=(rows||[]).map(r=>({...r,stars:+r.stars,sets:r.sets||[]}));
     if(!ready){ready=true;msg('')}
-    updBtn();render();loadCovers();drawSets();loadSets();
+    updBtn();render();loadCovers().then(analyse);drawSets();loadSets();
   }catch(e){if(!ready)msg('Couldn\'t load the crate. Check your connection and refresh.')}
 }
 
 $('sort').addEventListener('change',render);
 $('chips').addEventListener('click',e=>{const b=e.target.closest('[data-f]');if(!b)return;filter=b.dataset.f;render()});
 $('copy').addEventListener('click',async()=>{
-  const lines=visible().map((s,i)=>[`${i+1}.`,s.title||'',s.genre||'',setsOf(s).map(k=>SETS[k]).join(', '),s.stars?'energy '+s.stars:'',s.name?'('+s.name+')':'',s.url].filter(Boolean).join(' · '));
+  const lines=visible().map((s,i)=>[`${i+1}.`,s.title||'',s.genre||'',s.bpm?Math.round(s.bpm)+' BPM':'',keyText(s.music_key),setsOf(s).map(k=>SETS[k]).join(', '),s.stars?'energy '+s.stars:'',s.name?'('+s.name+')':'',s.url].filter(Boolean).join(' · '));
   try{await navigator.clipboard.writeText(lines.join('\n'));msg(nT(lines.length)+' copied.')}catch{msg('Couldn\'t copy.')}
 });
 $('url').addEventListener('input',updBtn);
@@ -452,6 +452,75 @@ function sameSong(a,b){
 }
 function dupCheck(t){const d=t&&songs.find(s=>s.title&&sameSong(s.title,t));$('dup').hidden=!d;if(d)$('dup').textContent='This might already be in the crate: '+d.title+' ('+platform(d.url)+', added by '+(d.name||'Someone')+'). If it is a different version, go ahead.'}
 $('url').addEventListener('input',()=>{$('dup').hidden=true;if($('url').value)$('thx').hidden=true});
+// ---- BPM ve key: ekleyenin tarayıcısı kendisi bulur, emin değilse boş bırakır
+// BPM, iTunes'un 30 saniyelik ön izlemesinden ölçülür. Key ancak ölçüm ile ReccoBeats aynı sonucu verirse yazılır.
+const KEYS=['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
+const camelot=(k,major)=>((major?7*k+7:7*k+4)%12+1)+(major?'B':'A');
+const KEYNAME={};for(let k=0;k<12;k++){KEYNAME[camelot(k,1)]=KEYS[k];KEYNAME[camelot(k,0)]=KEYS[k]+'m'}
+const keyText=c=>KEYNAME[c]?KEYNAME[c]+' / '+c:'';
+let finding='';
+const sound=s=>(s.bpm?`<span class="tag bk">${Math.round(s.bpm)} BPM</span>`:finding===s.id?'<span class="tag">finding BPM…</span>':'')+(keyText(s.music_key)?`<span class="tag bk" title="Key, with its Camelot code for mixing">${keyText(s.music_key)}</span>`:'');
+const getJ=async u=>{const r=await fetch(u,{signal:AbortSignal.timeout(12000)});if(!r.ok)throw new Error('http '+r.status);return r.json()};
+const songKey=t=>words(String(t||'').replace(/\s[-–]\s*(feat|ft|with)\b.*$/i,''));
+const odd=t=>(plain(String(t||'').replace(/[()[\]]/g,' ')).match(/\b(live|slowed|sped|nightcore|acoustic|cover|mashup|instrumental|karaoke|8d|reverb)\b/g)||[]).sort().join();
+const thumb=async u=>{const b=await(await fetch(u,{signal:AbortSignal.timeout(12000)})).blob(),i=await createImageBitmap(b,{resizeWidth:12,resizeHeight:12,resizeQuality:'high'}),c=document.createElement('canvas');c.width=c.height=12;const g=c.getContext('2d');g.drawImage(i,0,0);return g.getImageData(0,0,12,12).data.filter((_,k)=>k%4<3)};
+const gap=(a,b)=>Math.sqrt(a.reduce((s,v,i)=>s+(v-b[i])**2,0)/a.length);
+const oneArtist=(want,has)=>{const w=songKey(want),h=' '+songKey(has)+' ';return!!w&&h.includes(' '+w+' ')};
+async function preview(title,artists,cover){
+  const q=(artists[0]?artists[0]+' ':'')+title.replace(/\s-\s(extended|original|radio)\b.*$/i,'').replace(/\s[-–]\s*(feat|ft|with)\b.*$/i,'').replace(/[([](feat|ft|official|extended|original|with)[^)\]]*[)\]]/gi,'');
+  const r=(await getJ('https://itunes.apple.com/search?media=music&entity=song&limit=100&term='+encodeURIComponent(q.trim()))).results
+    .filter(x=>x.previewUrl&&songKey(x.trackName)===songKey(title)&&isRmx(x.trackName)===isRmx(title)&&odd(x.trackName)===odd(title));
+  const byName=r.find(x=>artists.some(a=>oneArtist(a,x.artistName)));if(byName)return byName.previewUrl;
+  if(!cover||artists.length)return'';
+  // Sanatçı bilinmiyorsa kapak resmi aynı olmalı
+  const c=await thumb(cover);let best=25,url='';
+  for(const x of await Promise.all(r.slice(0,30).map(async x=>{try{return[gap(c,await thumb(x.artworkUrl100)),x.previewUrl]}catch{return[99,'']}})))if(x[0]<best)[best,url]=x;
+  return url;
+}
+async function measure(url){
+  const b=await(await fetch(url,{signal:AbortSignal.timeout(20000)})).arrayBuffer(),a=await new OfflineAudioContext(1,1,22050).decodeAudioData(b),x=new Float32Array(a.length);
+  for(let c=0;c<a.numberOfChannels;c++){const d=a.getChannelData(c);for(let i=0;i<d.length;i++)x[i]+=d[i]/a.numberOfChannels}
+  if(a.duration<20)return null;
+  return new Promise((ok,no)=>{const w=new Worker('olcum.js?v=a6b64d86'),t=setTimeout(()=>{w.terminate();no(new Error('slow'))},30000);
+    w.onmessage=e=>{clearTimeout(t);w.terminate();ok(e.data)};w.onerror=e=>{clearTimeout(t);w.terminate();no(e)};w.postMessage(x,[x.buffer])});
+}
+async function analyseTrack(s){
+  const title=s.title||'';let ref=null,looks=[];
+  const id=(/^https:\/\/open\.spotify\.com\/(?:intl-\w+\/)?track\/(\w{22})/.exec(s.url)||[])[1];
+  if(id){
+    try{const f=(await getJ('https://api.reccobeats.com/v1/audio-features?ids='+id)).content[0];if(f){ref=f;const t=(await getJ('https://api.reccobeats.com/v1/track?ids='+id)).content[0];looks=[[title,t?t.artists.map(a=>a.name):[]]]}}catch{}
+    if(!looks.length)looks=[[title,[]]];
+  }else if(oembed(s.url)){
+    const by=/^(.+) by (.+)$/.exec(title),p=title.split(/\s[-–—]\s/).map(x=>x.trim()).filter(Boolean);
+    if(platform(s.url)==='SoundCloud'&&by){const q=by[1].split(/\s[-–—]\s/);looks=q.length>1?[[q.slice(1).join(' - '),[q[0]]]]:[[by[1],[by[2]]]]}
+    else if(p.length>1){looks=[[p.slice(1).join(' - '),[p[0]]]];if(p.length>2)looks.push([p.slice(2).join(' - '),[p[1]]])}
+  }
+  if(!title&&!ref)return null;
+  let m=null;for(const[t,a]of looks){if(!t)continue;const u=await preview(t,a,id?covers[s.url]:'');if(u){m=await measure(u);break}}
+  const near=(a,b)=>Math.abs(a/b-1)<.012;
+  if(!m)return ref&&ref.tempo>=90&&ref.tempo<=160?{bpm:ref.tempo,key:''}:null;
+  if(m.t.conf<1.2)return null;
+  if(ref&&![1,2,.5].some(k=>near(m.t.bpm,ref.tempo*k)))return null;
+  let key='';
+  if(ref&&ref.key>=0){const n=Object.values(m.k).filter(p=>p[0][0]===ref.key&&p[0][1]===ref.mode).length;if(n>=2)key=camelot(ref.key,ref.mode)}
+  return{bpm:m.t.bpm,key};
+}
+let analysing=false;
+async function analyse(){
+  if(analysing||document.hidden)return;analysing=true;
+  let tries={};try{tries=JSON.parse(store.get('enerji.bpm')||'{}')||{}}catch{}
+  const seen=new Set();
+  try{for(;;){
+    const s=songs.find(x=>x.mine&&x.bpm==null&&!seen.has(x.id)&&(tries[x.id]||0)<3);if(!s)break;
+    seen.add(s.id);finding=s.id;render();
+    try{
+      const r=await analyseTrack(s);
+      if(r){const bpm=Math.round(r.bpm);await rpc('enerji_set_analysis',{p_token:token,p_id:s.id,p_bpm:bpm,p_key:r.key||null});const x=byId(s.id);if(x){x.bpm=bpm;x.music_key=r.key||null}tries[s.id]=3}
+      else tries[s.id]=3;
+    }catch{tries[s.id]=(tries[s.id]||0)+1}
+    store.set('enerji.bpm',JSON.stringify(tries));finding='';render();
+  }}finally{finding='';analysing=false}
+}
 
 drawPick();drawVibe();drawAv();render();
 (async()=>{
