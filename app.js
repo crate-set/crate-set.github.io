@@ -88,8 +88,9 @@ function render(){
   if(drag)return;
   drawPod();
   const rows=visible();
-  $('count').innerHTML=(filter==='all'?'Tracks':filter==='set'?'In the set':SETS[filter])+(songs.length?` <small>${rows.length}<span class="vh"> tracks</span></small>`:'');
+  $('count').innerHTML=(filter==='all'?'Mersin':filter==='set'?'In the set':SETS[filter])+(songs.length?` <small>${rows.length}<span class="vh"> tracks</span></small>`:'');
   const cnt=k=>k==='all'?songs.length:k==='set'?songs.filter(s=>s.picked).length:songs.filter(s=>setsOf(s).includes(k)).length;
+  {const n=[...new Map(songs.map(s=>[s.name||'Someone',s])).values()];$('fr').innerHTML=n.length>1?`<span class="avr">${n.slice(0,5).map(s=>avSvg(s.avatar,28)).join('')}</span>${n.length} friends built this list. The next track is yours.`:'The list friends build, one link at a time.'}
   $('chips').innerHTML=[['all','All'],['set','In the set'],...Object.entries(SETS)].filter(([k])=>k==='all'||k===filter||cnt(k)>0).map(([k,l])=>`<button type="button" class="chip${filter===k?' on':''}" data-f="${k}" aria-pressed="${filter===k}">${l} <b>${cnt(k)}</b></button>`).join('');
   const focusId=document.activeElement&&document.activeElement.classList.contains('rt')?document.activeElement.dataset.id:null;
   if(!rows.length){$('list').innerHTML=`<li class="empty" style="display:block">${songs.length?'No tracks in this filter.':(ready?'No tracks yet. Drop the first link!':'Loading…')}</li>`;return}
@@ -101,7 +102,7 @@ function render(){
     return `<li data-id="${esc(s.id)}"${s.id===cur?' class="now"':''}>
       <div class="pic" role="button" tabindex="0" aria-label="Play">${covers[s.url]?`<img src="${esc(covers[s.url])}" alt="" width="60" height="60" loading="lazy">`:avSvg('nota',60).replace(/--avc:[^;]+/,'--avc:var(--off)')}</div>
       <div class="t">${safe?`<a href="${esc(s.url)}" target="_blank" rel="noopener">${title} <span class="open"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z"/></svg>${s.title||s.genre?'play':''}</span></a>`:title}
-        <div class="meta">${s.picked?'<span class="tag in">In the set</span>':''}<span class="tag">${esc(platform(s.url))}</span>${s.title&&s.genre?`<span class="tag gn">${esc(s.genre)}</span>`:''}${sound(s)}${setsOf(s).map(k=>`<span class="tag vb">${SETS[k]}</span>`).join('')}${avSvg(s.avatar,20)}added by ${who}</div>
+        <div class="meta"><span class="by">${avSvg(s.avatar,20)}${who}</span>${[s.title&&s.genre?esc(s.genre):'',s.bpm?Math.round(s.bpm)+' BPM':'',keyText(s.music_key)?esc(keyText(s.music_key)):'',s.picked?'In the set':''].filter(Boolean).map(x=>`<span class="tag">${x}</span>`).join('')}</div>
         ${s.note?`<div class="nt">${esc(String(s.note).slice(0,160))}</div>`:''}</div>
       <div class="rate">${rater(n,s.id,s.mine)}</div>
       <div class="acts">${isAdmin?`<button class="ghost sm${s.picked?' on':''}" data-pk="${esc(s.id)}">${s.picked?'Remove from set':'Add to set'}</button>`:''}${(s.mine||isAdmin)?`<button class="del" data-del="${esc(s.id)}">Remove</button>`:''}</div>
@@ -204,7 +205,7 @@ const nSongs=d=>d.song_ids.filter(byId).length;
 function drawSets(){
   if(curSet&&!djsets.some(d=>d.id===curSet))curSet=null;
   const item=(id,name,sub)=>`<button type="button" class="sit" data-open="${esc(id)}"${!draft&&(curSet||'')===id?' aria-current="true"':''}><span>${esc(name)}</span><small>${esc(sub)}</small></button>`;
-  $('sets').innerHTML=item('','All tracks',nT(songs.length))+djsets.map(d=>item(d.id,d.name,nT(nSongs(d))+' · '+(d.mine?'your set':d.by_name||'Someone'))).join('')+(djsets.length?'':'<p class="shint">No sets yet. Build the first one.</p>');
+  $('sets').innerHTML=item('','Mersin',nT(songs.length))+djsets.map(d=>item(d.id,d.name,nT(nSongs(d))+' · '+(d.mine?'your set':d.by_name||'Someone'))).join('')+(djsets.length?'':'<p class="shint">No sets yet. Build the first one.</p>');
   const d=curSet&&!draft&&djsets.find(x=>x.id===curSet);
   $('setHead').hidden=!d;
   if(d&&$('setHead').dataset.k!==d.id+d.name+nSongs(d)+isAdmin){$('setHead').dataset.k=d.id+d.name+nSongs(d)+isAdmin;$('setHead').innerHTML=`<div class="stl"><b>${esc(d.name)}</b><small>${nT(nSongs(d))} · ${esc(d.by_name||'Someone')}</small></div><div class="tools"><button class="ghost go" type="button" data-a="play">Play set</button>${d.mine||isAdmin?`<button class="ghost" type="button" data-a="edit">Edit</button><button class="del" type="button" data-a="del">Delete</button>`:''}</div>`}
@@ -380,7 +381,7 @@ const songRow=(s,q)=>({t:sTitle(s),r:s.stars?fmt(s.stars)+'★':'',on:s.id===cur
 const MENUS={
   home:()=>({t:'Crate',rows:[
     ...(cur?[{t:'Now playing',go:()=>podGo('now')}]:[]),
-    {t:'All tracks',r:songs.length||'',go:()=>podGo('songs')},
+    {t:'Mersin',r:songs.length||'',go:()=>podGo('songs')},
     {t:'Sets',r:djsets.length||'',go:()=>podGo('sets')},
     {t:'Energy flow',go:()=>podGo('flows')},
     {t:'Playlists',r:PLAYLISTS.length,go:()=>podGo('pls')},
@@ -388,7 +389,7 @@ const MENUS={
     {t:'Shuffle',go(){const q=songs.filter(s=>embedOf(s.url));for(let i=q.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[q[i],q[j]]=[q[j],q[i]]}if(q[0]){queue=q.map(x=>x.id);play(q[0].id)}}},
     {t:'Drop your track',go(){if(draft)closeDraft();if(curSet){curSet=null;drawSets();render()}goTo('add');setTimeout(()=>$('url').focus({preventScroll:true}),calm?0:450)}},
     ...(plUrl?[{t:'Spotify playlist',r:'↗',go:()=>window.open(plUrl,'_blank','noopener')}]:[])]}),
-  songs:()=>{const q=songs.slice().sort((a,b)=>(b.stars||0)-(a.stars||0));return{t:'All tracks',rows:q.map(s=>songRow(s,q)),none:ready?'No tracks yet':'Loading…'}},
+  songs:()=>{const q=songs.slice().sort((a,b)=>(b.stars||0)-(a.stars||0));return{t:'Mersin',rows:q.map(s=>songRow(s,q)),none:ready?'No tracks yet':'Loading…'}},
   sets:()=>({t:'Sets',rows:[{t:'+ New set',go(){freshOnly(false);openDraft(null);goTo('builder')}},...djsets.map(d=>({t:d.name,r:nSongs(d),go:()=>podGo('set',d.id)}))]}),
   mixes:()=>({t:'Fresh sets',rows:MIXES.map(m=>({t:m.dj,r:m.t.length,on:mix===m,go(){podGo('mix',m.id);if(mix===m)podGo('now');else playMix(m.id)}}))}),
   mix:id=>{const m=mixById(id);return{t:m.dj,rows:m.t.map((t,i)=>({t:mixName(t),r:t[0]===null?'':clock(t[0]),on:mix===m&&mixAt===i,go:()=>playMix(id,t[0]===null?-1:i)}))}},
@@ -444,11 +445,11 @@ const arc=()=>songs.slice().sort((a,b)=>(a.stars||0)-(b.stars||0));
 const mkIds=()=>mk=mk.filter(byId);
 MENUS.flows=()=>({t:'Energy flow',rows:[
   {t:'+ Make your own',r:mkIds().length?nT(mk.length):'',go:()=>podGo('make')},
-  {t:'All tracks',r:songs.length||'',go:()=>podGo('flow','')},
+  {t:'Mersin',r:songs.length||'',go:()=>podGo('flow','')},
   ...djsets.map(d=>({t:d.name,r:nSongs(d),go:()=>podGo('flow',d.id)}))]});
 MENUS.flow=id=>{const d=id&&djsets.find(x=>x.id===id);if(id&&!d)return{t:'Set',rows:[],none:'This set is gone'};
   const q=d?d.song_ids.map(byId).filter(Boolean):arc();
-  return{t:d?d.name:'All tracks',line:q,rows:q.map(s=>songRow(s,q)),none:ready?'No tracks yet':'Loading…'}};
+  return{t:d?d.name:'Mersin',line:q,rows:q.map(s=>songRow(s,q)),none:ready?'No tracks yet':'Loading…'}};
 MENUS.make=()=>{const q=mkIds().map(byId);
   return{t:'Your set',line:q,at:Math.max(0,q.length-1),empty:'Pick tracks. The line follows.',rows:[
     {t:'Name and save',r:nT(q.length),go(){if(!mk.length)return;freshOnly(false);openDraft(null);draft.ids=[...mk];drawBuilder();goTo('builder')}},
