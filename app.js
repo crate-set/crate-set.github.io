@@ -518,14 +518,15 @@ function sameSong(a,b){
 }
 function dupCheck(t){const d=t&&songs.find(s=>s.title&&sameSong(s.title,t));$('dup').hidden=!d;if(d)$('dup').textContent='This might already be in the crate: '+d.title+' ('+platform(d.url)+', added by '+(d.name||'Someone')+'). If it is a different version, go ahead.'}
 $('url').addEventListener('input',()=>{$('dup').hidden=true;if($('url').value)$('thx').hidden=true});
-// ---- BPM ve key: ekleyenin tarayıcısı kendisi bulur, emin değilse boş bırakır
-// BPM, iTunes'un 30 saniyelik ön izlemesinden ölçülür. Key ancak ölçüm ile ReccoBeats aynı sonucu verirse yazılır.
+// ---- BPM ve key: eksikse siteyi açan ilk tarayıcı bulur (önce kendi şarkıları)
+// BPM, iTunes'un 30 saniyelik ön izlemesinden ölçülür. Key, ölçüm ile ReccoBeats aynıysa kesin, değilse tahmin (~) olarak yazılır.
 const KEYS=['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
 const camelot=(k,major)=>((major?7*k+7:7*k+4)%12+1)+(major?'B':'A');
 const KEYNAME={};for(let k=0;k<12;k++){KEYNAME[camelot(k,1)]=KEYS[k];KEYNAME[camelot(k,0)]=KEYS[k]+'m'}
-const keyText=c=>KEYNAME[c]?KEYNAME[c]+' / '+c:'';
+// Sonu ~ olan key tahmindir (yalnız ölçümden, ikinci kaynak yok); başına ~ konur
+const keyText=c=>{const k=String(c||'').replace('~','');return KEYNAME[k]?(k===c?'':'~')+KEYNAME[k]+' / '+k:''};
 let finding='';
-const sound=s=>(s.bpm?`<span class="tag bk">${Math.round(s.bpm)} BPM</span>`:finding===s.id?'<span class="tag">finding BPM…</span>':'')+(keyText(s.music_key)?`<span class="tag bk" title="Key, with its Camelot code for mixing">${keyText(s.music_key)}</span>`:'');
+const sound=s=>(s.bpm?`<span class="tag bk">${Math.round(s.bpm)} BPM</span>`:finding===s.id?'<span class="tag">finding BPM…</span>':'')+(keyText(s.music_key)?`<span class="tag bk" title="${/~/.test(s.music_key)?'Estimated key, check by ear':'Key, with its Camelot code for mixing'}">${keyText(s.music_key)}</span>`:'');
 const getJ=async u=>{const r=await fetch(u,{signal:AbortSignal.timeout(12000)});if(!r.ok)throw new Error('http '+r.status);return r.json()};
 // "Horn - Extended Vocal Mix" (Spotify) ile "Horn (Extended Vocal Mix)" (Apple) aynı sayılır
 const songKey=t=>words(String(t||'').replace(/\s[-–]\s*(feat|ft|with)\b.*$/i,'').replace(/\s[-–]\s([^-–]*\b(mix|version)\b[^-–]*)$/i,' ($1)'));
@@ -538,14 +539,17 @@ const oneArtist=(want,has)=>{const w=songKey(want),h=' '+songKey(has)+' ';return
 const helper=async q=>{const r=await fetch(SB_URL+'/functions/v1/enerji-sanatci?'+q,{headers:{apikey:SB_KEY},signal:AbortSignal.timeout(15000)});if(!r.ok)throw new Error('http '+r.status);return r.json()};
 // Apple, iPhone'daki aramayı uygulamaya yönlendirip bozar; o zaman sunucu arar
 const itunes=async t=>{const q=encodeURIComponent(t);try{return(await getJ('https://itunes.apple.com/search?media=music&entity=song&limit=100&term='+q)).results}catch{return(await helper('q='+q)).results}};
-async function preview(title,artists,cover){
+async function preview(title,artists,cover,ms){
+  title=title.replace(/\s[-–]\s*radio (edit|mix|version)\s*$|\s*[([]radio (edit|mix|version)[)\]]/i,''); // "Radio Edit" remix değildir
   const q=(artists[0]?artists[0]+' ':'')+title.replace(/\s-\s(extended|original|radio)\b.*$/i,'').replace(/\s[-–]\s*(feat|ft|with)\b.*$/i,'').replace(/[([](feat|ft|official|extended|original|with)[^)\]]*[)\]]/gi,'');
   const same=x=>x.previewUrl&&songKey(x.trackName)===songKey(title)&&isRmx(x.trackName)===isRmx(title)&&odd(x.trackName)===odd(title),his=x=>artists.some(a=>oneArtist(a,x.artistName));
   const all=await itunes(q.trim().slice(0,200)),r=all.filter(same),mine=r.filter(his),exact=l=>l.find(x=>same(x)&&his(x)&&fullKey(x.trackName)===fullKey(title));
   let hit=exact(mine);
   // Aramada bazen albümün yalnız başka bir sürümü çıkar: doğru sürüm için albümün içine bak
   if(!hit&&mine[0]&&mine[0].collectionId)try{hit=exact((await getJ('https://itunes.apple.com/lookup?entity=song&id='+mine[0].collectionId)).results)}catch{}
-  hit=hit||mine[0];if(hit)return hit.previewUrl;
+  // Adı iki yerde farklı yazılan şarkı ("Shook Pt. 3" / "Shook Ones, Pt. III"): sanatçı, süre ve ilk kelime aynıysa odur
+  const first=t=>songKey(t).split(' ')[0];
+  hit=hit||mine[0]||(ms?all.find(x=>x.previewUrl&&his(x)&&Math.abs(x.trackTimeMillis-ms)<1500&&first(x.trackName)===first(title)):null);if(hit)return hit.previewUrl;
   if(!cover||artists.length)return'';
   // Sanatçı bilinmiyorsa kapak resmi aynı olmalı
   const c=await thumb(cover);let best=25,url='';
@@ -560,19 +564,19 @@ async function measure(url){
     w.onmessage=e=>{clearTimeout(t);w.terminate();ok(e.data)};w.onerror=e=>{clearTimeout(t);w.terminate();no(e)};w.postMessage(x,[x.buffer])});
 }
 async function analyseTrack(s){
-  const title=s.title||'';let ref=null,looks=[],unsure=false;
+  const title=s.title||'';let ref=null,looks=[],unsure=false,ms=0;
   const id=(/^https:\/\/open\.spotify\.com\/(?:intl-\w+\/)?track\/(\w{22})/.exec(s.url)||[])[1];
   if(id){
     try{const f=(await getJ('https://api.reccobeats.com/v1/audio-features?ids='+id)).content[0];if(f){ref=f;const t=(await getJ('https://api.reccobeats.com/v1/track?ids='+id)).content[0];looks=[[title,t?t.artists.map(a=>a.name):[]]]}}catch{}
     // ReccoBeats yeni şarkıları bilmez; sanatçıyı o zaman Spotify'dan al
-    if(!looks.length||!looks[0][1].length){let a=[];try{a=(await helper('id='+id)).artists}catch{unsure=true}looks=[[title,a]]}
+    if(!looks.length||!looks[0][1].length){let a=[];try{const h=await helper('id='+id);a=h.artists;ms=h.ms||0}catch{unsure=true}looks=[[title,a]]}
   }else if(oembed(s.url)){
     const by=/^(.+) by (.+)$/.exec(title),p=title.split(/\s[-–—]\s/).map(x=>x.trim()).filter(Boolean);
     if(platform(s.url)==='SoundCloud'&&by){const q=by[1].split(/\s[-–—]\s/);looks=q.length>1?[[q.slice(1).join(' - '),[q[0]]]]:[[by[1],[by[2]]]]}
     else if(p.length>1){looks=[[p.slice(1).join(' - '),[p[0]]]];if(p.length>2)looks.push([p.slice(2).join(' - '),[p[1]]])}
   }
   if(!title&&!ref)return null;
-  let m=null;for(const[t,a]of looks){if(!t)continue;const u=await preview(t,a,id?covers[s.url]:'');if(u){m=await measure(u);break}}
+  let m=null;for(const[t,a]of looks){if(!t)continue;const u=await preview(t,a,id?covers[s.url]:'',ms);if(u){m=await measure(u);break}}
   const near=(a,b)=>Math.abs(a/b-1)<.012;
   if(!m&&!ref&&unsure)throw new Error('artist');
   if(!m)return ref&&ref.tempo>=90&&ref.tempo<=160?{bpm:ref.tempo,key:''}:null;
@@ -580,22 +584,33 @@ async function analyseTrack(s){
   if(ref&&![1,2,.5].some(k=>near(m.t.bpm,ref.tempo*k)))return null;
   let key='';
   if(ref&&ref.key>=0){const n=Object.values(m.k).filter(p=>p[0][0]===ref.key&&p[0][1]===ref.mode).length;if(n>=2)key=camelot(ref.key,ref.mode)}
+  if(!key){ // doğrulayan yoksa: 9 ölçümün en az 6'sı aynıysa tahmin olarak yaz
+    const v={};for(const p of Object.values(m.k))for(const q of p){const c=camelot(q[0],q[1]);v[c]=(v[c]||0)+1}
+    const[c,n]=Object.entries(v).sort((a,b)=>b[1]-a[1])[0];if(n>=6)key=c+'~'}
   return{bpm:m.t.bpm,key};
 }
 let analysing=false;
+// Açık kalmış eski sekme: geri dönülünce yeni sürüm varsa ve kimse bir şey yazmıyor/dinlemiyorsa yenile
+const myApp=(document.querySelector('script[src*="app.js"]')||{}).src||'';let lookedAt=Date.now();
+document.addEventListener('visibilitychange',async()=>{
+  if(document.hidden)return;analyse();
+  if(Date.now()-lookedAt<600000)return;lookedAt=Date.now();
+  try{const v=(/app\.js\?v=\w+/.exec(await(await fetch('./',{cache:'no-store'})).text())||[])[0];
+    if(v&&myApp&&!myApp.endsWith(v)&&!cur&&!draft&&!$('url').value.trim())location.reload()}catch{}
+});
 async function analyse(){
   if(analysing||document.hidden)return;analysing=true;
-  let tries={};try{tries=JSON.parse(store.get('enerji.bpm')||'{}')||{}}catch{}
+  let tries={};try{tries=JSON.parse(store.get('enerji.bpm2')||'{}')||{}}catch{}
   const seen=new Set();
   try{for(;;){
-    const s=songs.find(x=>x.mine&&x.bpm==null&&!seen.has(x.id)&&(tries[x.id]||0)<3);if(!s)break;
+    const s=[...songs].sort((a,b)=>b.mine-a.mine).find(x=>x.bpm==null&&!seen.has(x.id)&&(tries[x.id]||0)<3);if(!s)break;
     seen.add(s.id);finding=s.id;render();
     try{
       const r=await analyseTrack(s);
       if(r){const bpm=Math.round(r.bpm);await rpc('enerji_set_analysis',{p_token:token,p_id:s.id,p_bpm:bpm,p_key:r.key||null});const x=byId(s.id);if(x){x.bpm=bpm;x.music_key=r.key||null}tries[s.id]=3}
       else tries[s.id]=3;
     }catch{tries[s.id]=(tries[s.id]||0)+1}
-    store.set('enerji.bpm',JSON.stringify(tries));finding='';render();
+    store.set('enerji.bpm2',JSON.stringify(tries));finding='';render();
   }}finally{finding='';analysing=false}
 }
 
