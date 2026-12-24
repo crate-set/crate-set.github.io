@@ -254,12 +254,13 @@ function drawBuilder(){
   $('builder').hidden=!draft;drawKur();if(!draft)return;
   const ids=draft.ids.filter(byId);draft.ids=ids;const inf=x=>[x.bpm?Math.round(x.bpm)+' BPM':'',(k=>(k.includes('~')?'~':'')+k.replace('~',''))(x.music_key||'')].filter(Boolean).map(esc).join(' · ');
   const b=(a,i,l,t,off)=>`<button class="pb" type="button" data-a="${a}" data-i="${i}" aria-label="${l}"${off?' disabled':''}>${t}</button>`;
-  $('sPicked').innerHTML=ids.map((id,i)=>{const x=byId(id);return `<li><span class="sn">${i+1}. ${esc(sTitle(x))}<small>${inf(x)}</small></span>${b('up',i,'Move up','↑',!i)}${b('down',i,'Move down','↓',i===ids.length-1)}${b('out',i,'Remove from set','−')}</li>`}).join('')||'<li class="hint">Add tracks from below.</li>';
+  $('sPicked').innerHTML=ids.map((id,i)=>{const x=byId(id);return `<li>${gapRow(ids,i)}<span class="sn">${i+1}. ${esc(sTitle(x))}<small>${inf(x)}</small></span>${b('up',i,'Move up','↑',!i)}${b('down',i,'Move down','↓',i===ids.length-1)}${b('out',i,'Remove from set','−')}</li>`}).join('')||'<li class="hint">Add tracks from below.</li>';
   $('sFlow').innerHTML=ids.map(id=>`<i style="height:${Math.max(10,flowOf(byId(id))*20)}%"></i>`).join('');
   $('sAvail').innerHTML=songs.filter(x=>!ids.includes(x.id)).map(x=>`<li><span class="sn">${esc(sTitle(x))}<small>${inf(x)}${x.genre?' · '+esc(x.genre):''}</small></span><button class="pb" type="button" data-add="${esc(x.id)}" aria-label="Add to set">+</button></li>`).join('')||'<li class="hint">Every track is in the set.</li>';
+  drawOneri();
 }
 async function loadSets(){try{djsets=(await rpc('enerji_sets',{p_token:token}))||[];drawSets();if(curSet)render()}catch{}}
-function openDraft(d){side(false);draft=d?{id:d.id,ids:[...d.song_ids]}:{id:null,ids:[]};$('sName').value=d?d.name:'';$('sBy').value=store.get('enerji.name');$('kSay').textContent='';pref.o='';$('sMsg').textContent='';drawBuilder();drawSets();$('sName').focus({preventScroll:phone()});if(phone())goTo('builder');else scrollTo({top:0})}
+function openDraft(d){side(false);draft=d?{id:d.id,ids:[...d.song_ids]}:{id:null,ids:[]};$('sName').value=d?d.name:'';$('sBy').value=store.get('enerji.name');$('kSay').textContent='';pref.o='';dir='';before=null;$('sMsg').textContent='';drawBuilder();drawSets();$('sName').focus({preventScroll:phone()});if(phone())goTo('builder');else scrollTo({top:0})}
 function closeDraft(){draft=null;drawBuilder();drawSets();render()}
 $('newSet').addEventListener('click',()=>openDraft(null));
 $('sCancel').addEventListener('click',closeDraft);
@@ -507,7 +508,10 @@ MENUS.make=()=>{const q=mkIds().map(byId);
   return{t:'Your set',line:q,at:Math.max(0,q.length-1),empty:'Pick tracks, or let Crate build it.',rows:[
     {t:'Build it for me',go:()=>podGo('kur')},
     {t:'Name and save',r:nT(q.length),go(){if(!mk.length)return;freshOnly(false);openDraft(null);draft.ids=[...mk];drawBuilder();goTo('builder')}},
-    ...arc().map(s=>({t:(mk.includes(s.id)?'✓ ':'')+sTitle(s),r:bpmOf(s),go(){const i=mk.indexOf(s.id);if(i>=0)mk.splice(i,1);else if(mk.length<60)mk.push(s.id);drawPod()}}))]}};
+    ...(q.length&&mk.length<60?nextFor(mk,DIRS[dirNow()][1],1).map(s=>({t:'Next: '+sTitle(s),r:bpmOf(s),go(){mk.push(s.id);drawPod()}})):[]),
+    ...arc().map(s=>({id:s.id,t:(mk.includes(s.id)?'✓ ':'')+sTitle(s),r:bpmOf(s),go(){const i=mk.indexOf(s.id);if(i>=0)mk.splice(i,1);else if(mk.length<60)mk.push(s.id);drawPod();stay(s.id)}}))]}};
+// "Next" satırı belirince seçim çubuğu dokunulan şarkıda kalsın
+const stay=id=>{const i=podRows.findIndex(r=>r.id===id),v=top_();if(i>=0&&i!==v.i){v.i=i;drawPod()}};
 // en yüksek noktadan sonra düşüyorsa kapanış
 function phase(q,i){const v=q.map(flowOf),top=Math.max(...v),x=v[i];
   if(i>v.lastIndexOf(top)&&x<=top-1)return'Close';return x>=4?'Peak':x>=2.5?'Build':'Warm-up'}
@@ -604,6 +608,80 @@ MENUS.kur=()=>({t:'Build it for me',rows:[
   {t:'Energy',r:SHAPES[pref.e][0],go(){setPref('e',nextOf(Object.keys(SHAPES),pref.e));drawPod()}},
   {t:'Tracks',r:pref.n||'All',go(){setPref('n',nextOf(SIZES,pref.n));drawPod()}},
   {t:'Build',r:'→',go(){pref.o='';const ids=buildSet();if(!ids.length)return;mk=ids;podBack();top_().i=1;drawPod()}}]});
+// ---- set kurarken öneriler: sıradaki şarkı, bozuk geçişler ve düzeltme; hepsi ölçülen key, BPM ve Crate Energy ile
+let dir='',before=null;
+const DIRS={up:['Up',.8],same:['Same',0],down:['Down',-.8]};
+const dirNow=()=>dir||(pref.e==='steady'?'same':'up');
+const guess=(a,b)=>/~/.test((a.music_key||'')+(b.music_key||''));
+const dB=(a,b)=>a.bpm&&b.bpm?Math.round(b.bpm)-Math.round(a.bpm):null;
+// öneri ancak gerçekten uyuyorsa çıkar: key çakışmaz, BPM en çok 6 oynar, enerji sıçramaz
+const fits=(a,b)=>!rough(a,b).length;
+// iki şarkı arasındaki geçişin bedeli: 0 kusursuz
+const hop=(a,b,want=null)=>{const k=keyClash(a,b),t=dB(a,b),e=flowOf(b)-flowOf(a);
+  return k*1.1+(t===null?.5:Math.max(0,Math.abs(t)-2)*.14)+(want===null?Math.max(0,Math.abs(e)-1)*.7:Math.abs(e-want)*.6)};
+function whyFits(a,b){
+  const t=dB(a,b),e=flowOf(b)-flowOf(a),known=a.music_key&&b.music_key,ok=known&&!keyClash(a,b),K=s=>s.music_key.replace('~','');
+  return[!known?'Key not known':ok?(guess(a,b)?'Keys should match':K(a)===K(b)?'Same key':'Keys match'):(guess(a,b)?'Keys may clash':'Keys clash'),
+    t===null?'':t?(t>0?'+':'−')+Math.abs(t)+' BPM':'Same BPM',Math.abs(e)<.35?'Same energy':e>0?'Energy up':'Energy down'].filter(Boolean).join(' · ')}
+// Crate küçük: tam uyan yoksa en yakın iki şarkı, nedeniyle birlikte
+function nextFor(ids,want,n){
+  const last=byId(ids[ids.length-1]);if(!last)return[];
+  const l=songs.filter(s=>!ids.includes(s.id)).map(s=>[hop(last,s,want),s]).sort((a,b)=>a[0]-b[0]).map(x=>x[1]),ok=l.filter(s=>fits(last,s));
+  return ok.length?ok.slice(0,n):l.slice(0,Math.min(n,2))}
+// geçişte sorun var mı: büyük BPM ya da enerji farkı, uyuşmayan key
+function rough(a,b){const t=dB(a,b),e=flowOf(b)-flowOf(a),r=[];
+  if(t!==null&&Math.abs(t)>6)r.push(Math.abs(t)+' BPM '+(t>0?'jump':'drop'));
+  if(Math.abs(e)>1.5)r.push(e>0?'Energy jumps':'Energy drops');
+  if(keyClash(a,b)===1)r.push(guess(a,b)?'Keys may clash':'Keys clash');return r}
+// araya girince iki geçişi de belirgin yumuşatan şarkı
+function bridge(ids,i){const a=byId(ids[i-1]),b=byId(ids[i]),now=hop(a,b);let best=now*.7,r=null;
+  for(const s of songs)if(!ids.includes(s.id)){const c=Math.max(hop(a,s),hop(s,b));if(c<best&&rough(a,s).length+rough(s,b).length<=rough(a,b).length){best=c;r=s}}return r}
+function gapRow(ids,i){if(!i)return'';const r=rough(byId(ids[i-1]),byId(ids[i]));if(!r.length)return'';const s=ids.length<60&&bridge(ids,i);
+  return`<span class="gap"><span>${r.join(' · ')}</span>${s?`<button type="button" class="lk" data-br="${esc(s.id)}" data-at="${i}">Add ${esc(sTitle(s))} here</button>`:''}</span>`}
+const roughN=ids=>ids.reduce((n,id,i)=>n+(i?rough(byId(ids[i-1]),byId(id)).length:0),0);
+// aynı şarkılar, daha yumuşak sıra; açılış şarkısı yerinde kalır
+function smooth(ids){
+  const n=ids.length,S=ids.map(byId),v=S.map(flowOf),lo=Math.min(...v),hi=Math.max(...v),f=SHAPES[pref.e][1],shape=!draft.id&&pref.e!=='steady';
+  const cost=q=>{let c=0;for(let i=0;i<n;i++){if(i)c+=hop(q[i-1],q[i])+rough(q[i-1],q[i]).length*.5;if(shape)c+=Math.abs(flowOf(q[i])-(lo+(hi-lo)*f(i/(n-1))))*.35}return c};
+  let best=S,bc=cost(S);
+  for(let r=0;r<8;r++){const q=S.slice();if(r)for(let i=n-1;i>1;i--){const j=1+(Math.random()*i|0);[q[i],q[j]]=[q[j],q[i]]}let c=cost(q);
+    for(let k=0;k<900;k++){const i=1+(Math.random()*(n-1)|0),j=1+(Math.random()*(n-1)|0);if(i===j)continue;const p=q.slice(),x=q.splice(i,1)[0];q.splice(j,0,x);const d=cost(q);if(d<=c)c=d;else q.splice(0,n,...p)}
+    if(c<bc-1e-9){bc=c;best=q.slice()}}
+  return best.map(s=>s.id)}
+// Crate dışından: playlistlerde ve Fresh sets'te çalınan gerçek şarkılar, önceden ölçülmüş (disari.json, havuz.py)
+let OUT=null,outWait=null;
+const outLoad=()=>outWait||(outWait=fetch('disari.json').then(r=>r.ok?r.json():[]).then(a=>{OUT=a.map(([artist,title,bpm,music_key,e,sp,from])=>({artist,title,bpm,music_key,energy:e/100,sp,from}));if(draft)drawOneri()}).catch(()=>{outWait=null}));
+function outFor(last,want,n){
+  const r=[],who=new Set(),way=s=>{const e=flowOf(s)-flowOf(last);return want>0?e>-.35:want<0?e<.35:Math.abs(e)<1};
+  for(const [,s] of OUT.filter(s=>fits(last,s)&&way(s)&&!songs.some(x=>x.title&&sameSong(x.title,s.title))).map(s=>[hop(last,s,want),s]).sort((a,b)=>a[0]-b[0])){const k=s.artist.split(',')[0];if(who.has(k))continue;who.add(k);r.push(s);if(r.length===n)break}
+  return r}
+const outUrl=s=>s.sp?'https://open.spotify.com/track/'+s.sp:'https://open.spotify.com/search/'+encodeURIComponent(s.artist+' '+s.title);
+function drawOut(last){
+  if(!OUT){outLoad();$('disari').hidden=true;return}
+  const l=last?outFor(last,DIRS[dirNow()][1],3):[];$('disari').hidden=!l.length;
+  $('dList').innerHTML=l.map(s=>`<li><span class="sn">${esc(s.title)}<small>${esc(s.artist)} · ${esc(s.from)}</small><small>${esc(whyFits(last,s))}</small></span><a class="ghost sm" href="${esc(outUrl(s))}" target="_blank" rel="noopener" aria-label="Listen to ${esc(s.title)} on Spotify">Listen</a></li>`).join('');
+}
+function drawOneri(){
+  const ids=draft.ids,on=ids.length>0,list=on&&ids.length<60?nextFor(ids,DIRS[dirNow()][1],3):[];
+  if(before&&before.now!==ids.join())before=null;
+  $('oneri').hidden=!on;$('oCrate').hidden=!list.length;const bad=roughN(ids);$('smo').hidden=ids.length<3||!bad&&!before;
+  $('smoGo').textContent=before?'Undo':'Smooth it out';if(!before)$('smoSay').textContent=bad===1?'1 rough spot.':bad+' rough spots.';
+  if(!on)return;
+  $('oDir').innerHTML=Object.entries(DIRS).map(([k,d])=>`<button type="button" class="chip${dirNow()===k?' on':''}" data-dir="${k}" aria-pressed="${dirNow()===k}">${d[0]}</button>`).join('');
+  const last=byId(ids[ids.length-1]);$('oneriL').textContent='Goes well after '+sTitle(last);
+  $('oCrateL').textContent=list[0]&&!fits(last,list[0])?'On Crate, closest':'On Crate';
+  $('oList').innerHTML=list.map(s=>`<li><span class="sn">${esc(sTitle(s))}<small>${esc(whyFits(last,s))}</small></span><button class="pb" type="button" data-add="${esc(s.id)}" aria-label="Add ${esc(sTitle(s))} to set">+</button></li>`).join('');
+  drawOut(last);
+}
+$('builder').addEventListener('click',e=>{
+  const t=e.target.closest('[data-dir],[data-br],#smoGo');if(!t||!draft)return;
+  if(t.dataset.dir){dir=t.dataset.dir;drawOneri();$('oDir').querySelector(`[data-dir="${dir}"]`).focus({preventScroll:true});return}
+  if(t.dataset.br){if(draft.ids.length<60&&!draft.ids.includes(t.dataset.br))draft.ids.splice(+t.dataset.at,0,t.dataset.br);drawBuilder();return}
+  if(before){draft.ids=before.ids;before=null;drawBuilder();return}
+  const old=draft.ids,n=roughN(old),q=smooth(old),m=roughN(q);
+  if(m>=n){$('smoSay').textContent='No smoother order with these tracks.';return}
+  draft.ids=q;before={ids:old,now:q.join()};$('smoSay').textContent=m?`${n} rough spots down to ${m}.`:'No rough spots left.';drawBuilder();
+});
 // ---- haftanın teması
 let theme='';
 function drawTheme(){$('theme').hidden=!theme;$('themeT').textContent=theme;$('themeForm').hidden=!isAdmin;if(isAdmin&&document.activeElement!==$('themeIn'))$('themeIn').value=theme}

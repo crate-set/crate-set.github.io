@@ -17,7 +17,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="stil.css?v=43ceeb2d">
+<link rel="stylesheet" href="stil.css?v=7cb83b4a">
 </head>
 <body>
 <aside id="side" class="paper" aria-label="Sets">
@@ -81,6 +81,8 @@
 <div class="kgo"><button class="ghost go" id="kGo" type="button">Build it for me</button><p id="kSay" role="status">Or pick tracks yourself below.</p></div></div>
 <p class="vq">In the set (in playing order)</p><ol id="sPicked" class="slist"></ol>
 <div id="sFlow" class="flow" role="img" aria-label="Energy flow of the set"></div>
+<div class="kgo" id="smo" hidden><button class="ghost" id="smoGo" type="button">Smooth it out</button><p id="smoSay" role="status"></p></div>
+<div id="oneri" hidden><p class="vq" id="oneriL"></p><div class="odir"><span id="oDirL">Energy</span><div class="chips" id="oDir" role="group" aria-labelledby="oDirL"></div></div><div id="oCrate"><p class="osub" id="oCrateL">On Crate</p><ul id="oList" class="slist"></ul></div><div id="disari" hidden><p class="osub">Not on Crate yet</p><ul id="dList" class="slist"></ul></div></div>
 <p class="vq">Add from the crate</p><ul id="sAvail" class="slist avail"></ul>
 <div class="foot"><p id="sMsg" role="status"></p><button class="ghost" id="sCancel" type="button">Cancel</button><button class="add" id="sSave" type="button">Save set</button></div>
 </div>
@@ -109,8 +111,8 @@
 </div>
 <nav id="tabs" aria-label="Sections"><button type="button" data-tab="pod"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="2.5" width="12" height="19" rx="2.5"/><path d="M9 6h6v4H9z"/><circle cx="12" cy="15.8" r="2.6"/></svg>Player</button><button type="button" data-tab="list"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg>Mersin</button><button type="button" data-tab="add"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v16M4 12h16"/></svg>Drop</button><button type="button" data-tab="pls"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7"/><rect x="13.5" y="3.5" width="7" height="7"/><rect x="3.5" y="13.5" width="7" height="7"/><rect x="13.5" y="13.5" width="7" height="7"/></svg>Playlists</button><button type="button" data-tab="fresh"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.4"/></svg>Fresh sets</button></nav>
 <button id="cineX" type="button" hidden>Close</button>
-<script src="hata.js?v=2f82bffe" data-v="abf0aefc"></script>
+<script src="hata.js?v=2f82bffe" data-v="5bc141db"></script>
 <script src="tunel.js?v=7915c0d8"></script>
-<script src="app.js?v=abf0aefc"></script>
+<script src="app.js?v=5bc141db"></script>
 </body>
 </html>
