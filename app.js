@@ -42,10 +42,11 @@ const avOf=s=>AV[s.avatar]?s.avatar:avMap.get(avWho(s))||'plak';
 let avatar=AV[store.get('enerji.avatar')]?store.get('enerji.avatar'):'';
 const drawAv=()=>{$('avs').innerHTML=Object.entries(AV).map(([k,a])=>`<button type="button" class="avb${avatar===k?' on':''}" data-av="${k}" aria-pressed="${avatar===k}" aria-label="${a[0]}">${avSvg(k,34)}</button>`).join('')};
 
+const hata=(ne,ek)=>{try{if(window.hata)window.hata(ne,ek)}catch{}};
 async function rpc(fn,args){
   const r=await fetch(`${SB_URL}/rest/v1/rpc/${fn}`,{method:'POST',headers:{apikey:SB_KEY,Authorization:'Bearer '+SB_KEY,'Content-Type':'application/json'},body:JSON.stringify(args||{})});
   const t=await r.text();let j=null;try{j=t?JSON.parse(t):null}catch{}
-  if(!r.ok){const e=new Error((j&&j.message)||'Error');e.code=j&&j.message;throw e}
+  if(!r.ok){const e=new Error((j&&j.message)||'Error');e.code=j&&j.message;if(!ERR[e.code])hata('Sunucu hatası: '+fn,{durum:r.status,mesaj:String(e.code||'').slice(0,200)});throw e}
   return j;
 }
 const ERR={dup:'This track is already in the crate.',limit:'You\'ve hit today\'s limit. Come back tomorrow.',full:'The crate is full.',bad:'Something looks off. Check the link.'};
@@ -175,7 +176,7 @@ const spApi=()=>spLoad||(spLoad=new Promise((ok,no)=>{
 const spSay=t=>{if(spWant)$('psay').textContent=t};
 function spStop(){spWant='';spLive=false;clearTimeout(spWait);$('psay').textContent='';if(sp)try{sp.pause()}catch{}$('spBox').hidden=true}
 function spDrop(){const c=sp;sp=null;spAt='';spLive=false;if(c)try{c.destroy()}catch{}$('spBox').replaceChildren()}
-function spPlain(src){clearTimeout(spWait);spDrop();$('spBox').hidden=true;const f=$('pframe');f.hidden=false;f.src=src;spSay('Press play above')}
+function spPlain(src,ne){hata('Şarkı açılmadı: Spotify oynatıcısı',{sebep:ne,oynatici:src});clearTimeout(spWait);spDrop();$('spBox').hidden=true;const f=$('pframe');f.hidden=false;f.src=src;spSay('Press play above')}
 // tarayıcı sesi kendiliğinden başlatmadıysa ne yapılacağını söyle
 function spGo(uri){spAt=uri;spLive=true;clearTimeout(spWait);sp.play();spWait=setTimeout(()=>{if(!playing)spSay('Press play above')},3500)}
 async function spPlay(e,again){
@@ -185,7 +186,7 @@ async function spPlay(e,again){
   try{
     const api=await spApi();if(spWant!==uri)return;
     // oynatıcı cevap vermezse bir kez baştan kur, yine olmazsa düz oynatıcı
-    clearTimeout(spWait);spWait=setTimeout(()=>{if(spWant!==uri||spLive)return;if(again)spPlain(e.src);else{spDrop();spPlay(e,true)}},9000);
+    clearTimeout(spWait);spWait=setTimeout(()=>{if(spWant!==uri||spLive)return;if(again)spPlain(e.src,'18 saniye cevap yok');else{spDrop();spPlay(e,true)}},9000);
     if(sp){if(spAt===uri)return spGo(uri);spAt='';sp.loadUri(uri);return}
     const el=document.createElement('div');$('spBox').replaceChildren(el);
     api.createController(el,{uri,width:'100%',height:152,theme:'dark'},c=>{
@@ -198,15 +199,16 @@ async function spPlay(e,again){
         const on=!d.isPaused&&!d.isBuffering;setPlaying(on);if(on){clearTimeout(spWait);spSay('')}
         if(d.duration>0&&d.position>=d.duration-400){if(!spDone){spDone=true;step(1)}}else if(d.position>0&&d.position<d.duration/2)spDone=false});
     });
-  }catch{if(spWant===uri)spPlain(e.src)}
+  }catch(x){if(spWant===uri)spPlain(e.src,String(x))}
 }
 // ilk tıklama beklemesin
 setTimeout(()=>spApi().catch(()=>{}),2500);
 $('pframe').addEventListener('load',()=>{const f=$('pframe'),w=f.contentWindow,k=$('pod').dataset.k;if(!w||f.src==='about:blank')return;
-  if(k==='yt')w.postMessage(JSON.stringify({event:'listening',id:1,channel:'widget'}),'https://www.youtube.com')});
+  if(k==='yt'){w.postMessage(JSON.stringify({event:'listening',id:1,channel:'widget'}),'https://www.youtube.com');w.postMessage(JSON.stringify({event:'command',func:'addEventListener',args:['onError'],id:1,channel:'widget'}),'https://www.youtube.com')}});
 window.addEventListener('message',e=>{
   if(e.source!==$('pframe').contentWindow)return;let d=e.data;if(typeof d==='string'){try{d=JSON.parse(d)}catch{return}}if(!d)return;
   if(e.origin==='https://www.youtube.com'){
+    if(d.event==='onError')hata('Şarkı açılmadı: YouTube',{kod:d.info,oynatici:$('pframe').src.split('?')[0]});
     const st=d.event==='onStateChange'?d.info:d.event==='infoDelivery'&&d.info?d.info.playerState:undefined;
     if(d.event==='infoDelivery'&&d.info&&typeof d.info.currentTime==='number')mixTime(d.info.currentTime);
     if(st===undefined)return;if(st===0&&!mix)step(1);else setPlaying(st===1);
@@ -305,7 +307,7 @@ async function load(){
     songs=(rows||[]).map(r=>({...r,...(withE?{energy:en[r.id]??null}:{}),stars:+r.stars,sets:r.sets||[]}));
     if(!ready){ready=true;msg('')}
     updBtn();render();loadCovers().then(analyse);drawSets();loadSets();
-  }catch(e){if(!ready)msg('Couldn\'t load the crate. Check your connection and refresh.')}
+  }catch(e){if(!ready){if(e instanceof TypeError)hata('Şarkı listesi yüklenemedi',{hata:String(e)});msg('Couldn\'t load the crate. Check your connection and refresh.')}}
 }
 
 $('sort').addEventListener('change',render);
@@ -369,7 +371,7 @@ $('f').addEventListener('submit',async e=>{
     await rpc('enerji_add',{p_token:token,p_url:url,p_genre:$('genre').value.trim().slice(0,40),p_stars:pick,p_sets:[...vibes],p_note:$('note').value.trim().slice(0,160),p_name:name,p_avatar:avatar,p_title:title});
     for(const i of['url','genre','note','manual'])$(i).value='';found='';findFor='';findP=null;setFound('');$('f').classList.add('short');vibes=new Set();drawVibe();pick=0;drawPick();msg('');$('dup').hidden=true;$('thx').hidden=false;$('add').scrollIntoView({block:'nearest',behavior:calm?'auto':'smooth'});
     await load();
-  }catch(err){msg(errText(err));updBtn()}
+  }catch(err){if(!err.code)hata('Şarkı eklenemedi',{hata:String(err)});msg(errText(err));updBtn()}
 });
 
 $('list').addEventListener('click',async e=>{
