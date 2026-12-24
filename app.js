@@ -96,6 +96,13 @@ function visible(){
   const byE=(a,b)=>((b.stars||0)-(a.stars||0))||(t(b)-t(a));
   return r.slice().sort(sort==='new'?(a,b)=>t(b)-t(a):byE);
 }
+let rowHtml=new WeakMap();
+function drawRows(html){
+  const L=$('list'),old=new Map([...L.children].filter(l=>rowHtml.has(l)).map(l=>[l.dataset.id,l])),keep=new Set();
+  const want=html.map(h=>{const t=document.createElement('template');t.innerHTML=h;const n=t.content.firstElementChild,o=old.get(n.dataset.id),l=o&&rowHtml.get(o)===h?o:n;rowHtml.set(l,h);keep.add(l);return l});
+  for(const l of [...L.children])if(!keep.has(l))l.remove();
+  want.forEach((l,i)=>{if(L.children[i]!==l)L.insertBefore(l,L.children[i]||null)});
+}
 function render(){
   if(drag)return;
   drawPod();
@@ -106,19 +113,20 @@ function render(){
   $('chips').innerHTML=[['all','All'],['set','In the set'],...Object.entries(SETS)].filter(([k])=>k==='all'||k===filter||cnt(k)>0).map(([k,l])=>`<button type="button" class="chip${filter===k?' on':''}" data-f="${k}" aria-pressed="${filter===k}">${l} <b>${cnt(k)}</b></button>`).join('');
   const focusId=document.activeElement&&document.activeElement.classList.contains('rt')?document.activeElement.dataset.id:null;
   if(!rows.length){$('list').innerHTML=`<li class="empty" style="display:block">${songs.length?'No tracks in this filter.':(ready?'No tracks yet. Drop the first link!':'Loading…')}</li>`;return}
-  $('list').innerHTML=rows.map(s=>{
+  const html=rows.map(s=>{
     const safe=/^https:\/\//i.test(s.url);
     const title=esc(s.title||s.genre||'just listen');
     const who=esc(s.name||'Someone');
     const n=s.stars>=0.5&&s.stars<=5?Math.round(s.stars*2)/2:0;
-    return `<li data-id="${esc(s.id)}"${s.id===cur?' class="now"':''}>
+    return `<li data-id="${esc(s.id)}">
       <div class="pic" role="button" tabindex="0" aria-label="Play">${covers[s.url]?`<img src="${esc(covers[s.url])}" alt="" width="60" height="60" loading="lazy">`:cvSvg('nota',60).replace(/--avc:[^;]+/,'--avc:var(--off)')}</div>
       <div class="t">${safe?`<a href="${esc(s.url)}" target="_blank" rel="noopener">${title} <span class="open"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z"/></svg>${s.title||s.genre?'play':''}</span></a>`:title}
         <div class="meta"><span class="by">${avSvg(avOf(s),20)}${who}</span>${[s.title&&s.genre?esc(s.genre):'',s.bpm?Math.round(s.bpm)+' BPM':'',keyText(s.music_key)?esc(keyText(s.music_key)):'',s.picked?'In the set':''].filter(Boolean).map(x=>`<span class="tag">${x}</span>`).join('')}</div>
         ${s.note?`<div class="nt">${esc(String(s.note).slice(0,160))}</div>`:''}</div>
       <div class="rate">${rater(n,s.id,s.mine)}</div>
       <div class="acts">${isAdmin?`<button class="ghost sm${s.picked?' on':''}" data-pk="${esc(s.id)}">${s.picked?'Remove from set':'Add to set'}</button>`:''}${(s.mine||isAdmin)?`<button class="del" data-del="${esc(s.id)}">Remove</button>`:''}</div>
-    </li>`}).join('');
+    </li>`});
+  drawRows(html);for(const l of $('list').children)l.classList.toggle('now',l.dataset.id===cur);
   if(focusId){const el=[...document.querySelectorAll('#list .rt')].find(x=>x.dataset.id===focusId);el&&el.focus({preventScroll:true})}
 }
 
@@ -158,27 +166,42 @@ function toggle(){
 }
 
 // Spotify'ın kendi gömme arayüzü: tekerlekten çal/duraklat ve şarkı bitince sıradakine geç.
-// Yüklenmezse düz gömülü oynatıcıya düşer.
-let sp=null,spWant='',spLoad=null,spDone=false;
+// Yüklenmezse düz gömülü oynatıcıya düşer; bir sonraki şarkıda yeniden denenir.
+let sp=null,spAt='',spWant='',spLoad=null,spLive=false,spDone=false,spWait=null;
 const spApi=()=>spLoad||(spLoad=new Promise((ok,no)=>{
-  window.onSpotifyIframeApiReady=ok;
-  const s=document.createElement('script');s.src='https://open.spotify.com/embed/iframe-api/v1';s.onerror=no;document.head.append(s);setTimeout(no,5000)}));
-function spStop(){spWant='';if(sp)try{sp.pause()}catch{}$('spBox').hidden=true}
-async function spPlay(e){
+  const fail=()=>{clearTimeout(t);spLoad=null;no(new Error('spotify'))},t=setTimeout(fail,8000);
+  delete window.SpotifyIframeConfig;window.onSpotifyIframeApiReady=api=>{clearTimeout(t);ok(api)};
+  const s=document.createElement('script');s.src='https://open.spotify.com/embed/iframe-api/v1';s.onerror=fail;document.head.append(s)}));
+const spSay=t=>{if(spWant)$('psay').textContent=t};
+function spStop(){spWant='';spLive=false;clearTimeout(spWait);$('psay').textContent='';if(sp)try{sp.pause()}catch{}$('spBox').hidden=true}
+function spDrop(){const c=sp;sp=null;spAt='';spLive=false;if(c)try{c.destroy()}catch{}$('spBox').replaceChildren()}
+function spPlain(src){clearTimeout(spWait);spDrop();$('spBox').hidden=true;const f=$('pframe');f.hidden=false;f.src=src;spSay('Press play above')}
+// tarayıcı sesi kendiliğinden başlatmadıysa ne yapılacağını söyle
+function spGo(uri){spAt=uri;spLive=true;clearTimeout(spWait);sp.play();spWait=setTimeout(()=>{if(!playing)spSay('Press play above')},3500)}
+async function spPlay(e,again){
   const [,t,id]=e.src.match(/embed\/(\w+)\/([^?]+)/),uri='spotify:'+t+':'+id;
-  spWant=uri;spDone=false;$('pframe').src='about:blank';$('pframe').hidden=true;$('spBox').hidden=false;
+  spWant=uri;spLive=spDone=false;clearTimeout(spWait);spSay('Loading…');
+  $('pframe').src='about:blank';$('pframe').hidden=true;$('spBox').hidden=false;
   try{
     const api=await spApi();if(spWant!==uri)return;
-    if(sp){sp.loadUri(uri);sp.play();return}
+    // oynatıcı cevap vermezse bir kez baştan kur, yine olmazsa düz oynatıcı
+    clearTimeout(spWait);spWait=setTimeout(()=>{if(spWant!==uri||spLive)return;if(again)spPlain(e.src);else{spDrop();spPlay(e,true)}},9000);
+    if(sp){if(spAt===uri)return spGo(uri);spAt='';sp.loadUri(uri);return}
     const el=document.createElement('div');$('spBox').replaceChildren(el);
     api.createController(el,{uri,width:'100%',height:152,theme:'dark'},c=>{
-      sp=c;c.addListener('ready',()=>{if(spWant)c.play()});
+      sp=c;c.addListener('ready',()=>{
+        if(c!==sp||!spWant)return;
+        spGo(spWant)});
       c.addListener('playback_update',({data:d})=>{
-        if(!spWant)return;setPlaying(!d.isPaused&&!d.isBuffering);
+        // yeni şarkı hazır olana kadar gelenler eski şarkıdan: bitişi iki kez sayıp şarkı atlamasın
+        if(c!==sp||!spWant||!spLive)return;
+        const on=!d.isPaused&&!d.isBuffering;setPlaying(on);if(on){clearTimeout(spWait);spSay('')}
         if(d.duration>0&&d.position>=d.duration-400){if(!spDone){spDone=true;step(1)}}else if(d.position>0&&d.position<d.duration/2)spDone=false});
     });
-  }catch{if(spWant!==uri)return;$('spBox').hidden=true;const f=$('pframe');f.hidden=false;f.src=e.src}
+  }catch{if(spWant===uri)spPlain(e.src)}
 }
+// ilk tıklama beklemesin
+setTimeout(()=>spApi().catch(()=>{}),2500);
 $('pframe').addEventListener('load',()=>{const f=$('pframe'),w=f.contentWindow,k=$('pod').dataset.k;if(!w||f.src==='about:blank')return;
   if(k==='yt')w.postMessage(JSON.stringify({event:'listening',id:1,channel:'widget'}),'https://www.youtube.com')});
 window.addEventListener('message',e=>{
@@ -200,7 +223,7 @@ $('pclose').addEventListener('click',stop);
 $('mTitle').addEventListener('click',()=>{podGo('now');$('pod').scrollIntoView({block:'center',behavior:calm?'auto':'smooth'})});
 $('playAll').addEventListener('click',()=>{queue=[];const f=visible().find(x=>embedOf(x.url));if(f)play(f.id);else msg('Nothing here can be played in the app.')});
 $('list').addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.classList.contains('pic')){e.preventDefault();e.target.click()}});
-$('list').addEventListener('click',e=>{const a=e.target.closest('.t a,.pic');if(!a||e.metaKey||e.ctrlKey||e.shiftKey)return;const li=a.closest('li');if(!li||!li.dataset.id)return;const s=songs.find(x=>x.id===li.dataset.id);if(s&&embedOf(s.url)){e.preventDefault();queue=[];play(s.id)}else if(s&&a.classList.contains('pic')&&/^https:\/\//i.test(s.url))window.open(s.url,'_blank','noopener')});
+$('list').addEventListener('click',e=>{if(e.metaKey||e.ctrlKey||e.shiftKey||e.target.closest('button,.rt[aria-disabled=false]')||String(getSelection()))return;const a=e.target.closest('.t a'),li=e.target.closest('li');if(!li||!li.dataset.id)return;const s=songs.find(x=>x.id===li.dataset.id);if(s&&embedOf(s.url)){e.preventDefault();queue=[];play(s.id)}else if(s&&!a&&/^https:\/\//i.test(s.url))window.open(s.url,'_blank','noopener')});
 const covers=(()=>{try{return JSON.parse(store.get('enerji.covers')||'{}')||{}}catch{return{}}})(),tried=new Set();
 async function loadCovers(){
   const need=songs.filter(s=>!covers[s.url]&&!tried.has(s.url)&&oembed(s.url)).slice(0,40);if(!need.length)return;
