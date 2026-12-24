@@ -289,4 +289,4 @@ background:linear-gradient(90deg,transparent var(--m),#a9a9ad var(--m) calc(var(
 .avb{opacity:.85}
 
 #list li[data-id]{cursor:pointer}#list .rt[aria-disabled=false]{cursor:pointer}
-#psay{font-weight:700}.nowB>[hidden]{display:none}.nowB>#psay:empty{display:none}#psign{text-decoration:underline;text-underline-offset:3px}
+#psay{font-weight:700}

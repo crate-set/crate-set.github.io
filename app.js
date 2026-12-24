@@ -172,16 +172,8 @@ const spApi=()=>spLoad||(spLoad=new Promise((ok,no)=>{
   const fail=()=>{clearTimeout(t);spLoad=null;no(new Error('spotify'))},t=setTimeout(fail,8000);
   delete window.SpotifyIframeConfig;window.onSpotifyIframeApiReady=api=>{clearTimeout(t);ok(api)};
   const s=document.createElement('script');s.src='https://open.spotify.com/embed/iframe-api/v1';s.onerror=fail;document.head.append(s)}));
-// Girişsiz dinleyiciye Spotify ~30 sn ön izleme çalar. Giriş yalnız bilgisayarda ve Safari dışında tam şarkı açar
-// (Spotify telefonda ve Safari'de girişe rağmen ön izleme verir), link de yalnız orada görünür.
-const UA=navigator.userAgent,spCan=!/Mobi|Android|iPhone|iPad/.test(UA)&&!(/Macintosh/.test(UA)&&navigator.maxTouchPoints>1)&&/Chrom|Firefox/.test(UA);
-let spAsked=false;
-const spSign=on=>{$('psign').hidden=!on};
-$('psign').addEventListener('click',()=>{spAsked=true});
-// girişten dönünce çalan şarkıyı bir kez baştan yükle, tam hali gelsin
-window.addEventListener('focus',()=>{if(!spAsked)return;spAsked=false;const m=/^spotify:track:(\w+)$/.exec(spWant);if(m&&!$('psign').hidden){spDrop();spPlay(embedOf('https://open.spotify.com/track/'+m[1]))}});
-const spSay=t=>{if(!spWant)return;$('psay').textContent=t;if(t)spSign(false)};
-function spStop(){spWant='';spSign(false);spLive=false;clearTimeout(spWait);$('psay').textContent='';if(sp)try{sp.pause()}catch{}$('spBox').hidden=true}
+const spSay=t=>{if(spWant)$('psay').textContent=t};
+function spStop(){spWant='';spLive=false;clearTimeout(spWait);$('psay').textContent='';if(sp)try{sp.pause()}catch{}$('spBox').hidden=true}
 function spDrop(){const c=sp;sp=null;spAt='';spLive=false;if(c)try{c.destroy()}catch{}$('spBox').replaceChildren()}
 function spPlain(src){clearTimeout(spWait);spDrop();$('spBox').hidden=true;const f=$('pframe');f.hidden=false;f.src=src;spSay('Press play above')}
 // tarayıcı sesi kendiliğinden başlatmadıysa ne yapılacağını söyle
@@ -204,7 +196,6 @@ async function spPlay(e,again){
         // yeni şarkı hazır olana kadar gelenler eski şarkıdan: bitişi iki kez sayıp şarkı atlamasın
         if(c!==sp||!spWant||!spLive)return;
         const on=!d.isPaused&&!d.isBuffering;setPlaying(on);if(on){clearTimeout(spWait);spSay('')}
-        if(d.duration>0)spSign(spCan&&!$('psay').textContent&&/:track:/.test(spWant)&&d.duration<=30500);
         if(d.duration>0&&d.position>=d.duration-400){if(!spDone){spDone=true;step(1)}}else if(d.position>0&&d.position<d.duration/2)spDone=false});
     });
   }catch{if(spWant===uri)spPlain(e.src)}
