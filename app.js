@@ -157,7 +157,7 @@ function play(id){
 }
 function stop(){cur=null;mix=null;markMix();queue=[];setPlaying(false);spStop();$('pframe').src='about:blank';document.body.classList.remove('pl');podHome();render()}
 const step=d=>{if(!cur)return;if(mix)return mixStep(d);const n=plNow();if(n)return playPl(n.p.id,n.i+d);let i=queue.indexOf(cur);for(let n=0;n<queue.length;n++){i+=d;if(i<0||i>=queue.length)return;const s=songs.find(x=>x.id===queue[i]);if(s&&embedOf(s.url))return play(s.id)}};
-function setPlaying(v){playing=v;document.body.classList.toggle('on',v);for(const b of[$('wPlay'),$('mPlay')])b.setAttribute('aria-label',v?'Pause':'Play')}
+function setPlaying(v){if(v&&(hrPlay||hrBusy)){hrStop();hrDraw()}playing=v;document.body.classList.toggle('on',v);for(const b of[$('wPlay'),$('mPlay')])b.setAttribute('aria-label',v?'Pause':'Play')}
 function toggle(){
   if(!cur){$('playAll').click();return}
   const k=$('pod').dataset.k,w=$('pframe').contentWindow;
@@ -261,7 +261,7 @@ function drawBuilder(){
 }
 async function loadSets(){try{djsets=(await rpc('enerji_sets',{p_token:token}))||[];drawSets();if(curSet)render()}catch{}}
 function openDraft(d){side(false);draft=d?{id:d.id,ids:[...d.song_ids]}:{id:null,ids:[]};$('sName').value=d?d.name:'';$('sBy').value=store.get('enerji.name');$('kSay').textContent='';pref.o='';dir='';before=null;$('sMsg').textContent='';drawBuilder();drawSets();$('sName').focus({preventScroll:phone()});if(phone())goTo('builder');else scrollTo({top:0})}
-function closeDraft(){draft=null;drawBuilder();drawSets();render()}
+function closeDraft(){hrStop();hrOpen='';draft=null;drawBuilder();drawSets();render()}
 $('newSet').addEventListener('click',()=>openDraft(null));
 $('sCancel').addEventListener('click',closeDraft);
 $('builder').addEventListener('click',e=>{
@@ -636,8 +636,8 @@ function rough(a,b){const t=dB(a,b),e=flowOf(b)-flowOf(a),r=[];
 // araya girince iki geçişi de belirgin yumuşatan şarkı
 function bridge(ids,i){const a=byId(ids[i-1]),b=byId(ids[i]),now=hop(a,b);let best=now*.7,r=null;
   for(const s of songs)if(!ids.includes(s.id)){const c=Math.max(hop(a,s),hop(s,b));if(c<best&&rough(a,s).length+rough(s,b).length<=rough(a,b).length){best=c;r=s}}return r}
-function gapRow(ids,i){if(!i)return'';const r=rough(byId(ids[i-1]),byId(ids[i]));if(!r.length)return'';const s=ids.length<60&&bridge(ids,i);
-  return`<span class="gap"><span>${r.join(' · ')}</span>${s?`<button type="button" class="lk" data-br="${esc(s.id)}" data-at="${i}">Add ${esc(sTitle(s))} here</button>`:''}</span>`}
+function gapRow(ids,i){if(!i)return'';const a=byId(ids[i-1]),b=byId(ids[i]),k=hrKey(a,b),r=rough(a,b),s=r.length&&ids.length<60&&bridge(ids,i),o=hrOpen===k;
+  return`<div class="gap${r.length?' bad':''}"><button type="button" class="lk" data-ho="${esc(k)}" aria-expanded="${o}">${o?'Hide transition':'Transition'}</button>${r.length?`<span>${r.join(' · ')}</span>`:''}${s?`<button type="button" class="lk" data-br="${esc(s.id)}" data-at="${i}">Add ${esc(sTitle(s))} here</button>`:''}${o?hrPanel(a,b,!!s):''}</div>`}
 const roughN=ids=>ids.reduce((n,id,i)=>n+(i?rough(byId(ids[i-1]),byId(id)).length:0),0);
 // aynı şarkılar, daha yumuşak sıra; açılış şarkısı yerinde kalır
 function smooth(ids){
@@ -650,7 +650,7 @@ function smooth(ids){
   return best.map(s=>s.id)}
 // Crate dışından: playlistlerde ve Fresh sets'te çalınan gerçek şarkılar, önceden ölçülmüş (disari.json, havuz.py)
 let OUT=null,outWait=null;
-const outLoad=()=>outWait||(outWait=fetch('disari.json').then(r=>r.ok?r.json():[]).then(a=>{OUT=a.map(([artist,title,bpm,music_key,e,sp,from])=>({artist,title,bpm,music_key,energy:e/100,sp,from}));if(draft)drawOneri()}).catch(()=>{outWait=null}));
+const outLoad=()=>outWait||(outWait=fetch('disari.json').then(r=>r.ok?r.json():[]).then(a=>{OUT=a.map(([artist,title,bpm,music_key,e,sp,from])=>({artist,title,bpm,music_key,energy:e/100,sp,from}));if(draft)hrOpen?drawBuilder():drawOneri()}).catch(()=>{outWait=null}));
 function outFor(last,want,n){
   const r=[],who=new Set(),way=s=>{const e=flowOf(s)-flowOf(last);return want>0?e>-.35:want<0?e<.35:Math.abs(e)<1};
   for(const [,s] of OUT.filter(s=>fits(last,s)&&way(s)&&!songs.some(x=>x.title&&sameSong(x.title,s.title))).map(s=>[hop(last,s,want),s]).sort((a,b)=>a[0]-b[0])){const k=s.artist.split(',')[0];if(who.has(k))continue;who.add(k);r.push(s);if(r.length===n)break}
@@ -671,7 +671,7 @@ function drawOneri(){
   const last=byId(ids[ids.length-1]);$('oneriL').textContent='Goes well after '+sTitle(last);
   $('oCrateL').textContent=list[0]&&!fits(last,list[0])?'On Crate, closest':'On Crate';
   $('oList').innerHTML=list.map(s=>`<li><span class="sn">${esc(sTitle(s))}<small>${esc(whyFits(last,s))}</small></span><button class="pb" type="button" data-add="${esc(s.id)}" aria-label="Add ${esc(sTitle(s))} to set">+</button></li>`).join('');
-  drawOut(last);
+  drawOut(last);hrCheck();
 }
 $('builder').addEventListener('click',e=>{
   const t=e.target.closest('[data-dir],[data-br],#smoGo');if(!t||!draft)return;
@@ -682,6 +682,70 @@ $('builder').addEventListener('click',e=>{
   if(m>=n){$('smoSay').textContent='No smoother order with these tracks.';return}
   draft.ids=q;before={ids:old,now:q.join()};$('smoSay').textContent=m?`${n} rough spots down to ${m}.`:'No rough spots left.';drawBuilder();
 });
+// ---- iki şarkı arasındaki geçiş: nasıl yapılır, nasıl duyulur, arada hangi şarkı köprü olur
+let hrOpen='',hrBusy='',hrPlay='',hrErr='',hrRun=0;const hrBuf={},hrMix={};
+const hrKey=(a,b)=>a.id+'|'+b.id,hrA=new Audio();hrA.preload='auto';
+const hrLast=s=>`<b>${esc(sTitle(s))}</b>`;
+// uzun: karışır; kısa: ton çakışır, melodiler üst üste gelmesin; kesme: hızlar uzak
+const hrKind=(a,b)=>{const t=dB(a,b);return t!==null&&Math.abs(t)>6?'cut':keyClash(a,b)===1?'short':'long'};
+function hrSteps(a,b){
+  const k=hrKind(a,b),t=dB(a,b),A=hrLast(a),B=hrLast(b),set=t?`Set ${B} to ${Math.round(a.bpm)} BPM and bring it in`:`Bring in ${B}`;
+  const r=k==='long'?[`${set} with its bass turned down.`,'Let them run together for 16 beats, then swap the bass on one beat.',`Fade out ${A}.`]
+    :k==='short'?[`${guess(a,b)?'The keys may clash':'The keys clash'}, so keep the melodies apart.`,`${set} where it is mostly drums. Overlap for 8 beats, no more.`,`Swap the bass halfway and take ${A} out quickly.`]
+    :[`${Math.abs(t)} BPM apart is too far to blend. Cut instead.`,`Put an echo on the last beat of ${A}.`,`Start ${B} at its own speed on the next beat.`];
+  if(k==='long'&&(!a.music_key||!b.music_key))r.push('One key is unknown, so check the melodies by ear.');
+  return r}
+// Crate'te köprü yoksa dışarıdaki ölçülmüş şarkılardan: iki yana da uyan
+function hrBridge(a,b){
+  if(!OUT){outLoad();return null}if(!rough(a,b).length)return null;
+  const now=hop(a,b);let best=now*.75,r=null;for(const s of OUT){if(songs.some(x=>x.title&&sameSong(x.title,s.title)))continue;const c=Math.max(hop(a,s),hop(s,b)),n=Math.max(rough(a,s).length,rough(s,b).length);if(c<best&&n<rough(a,b).length){best=c;r=s}}return r}
+function hrPanel(a,b,has){
+  const k=hrKey(a,b),s=!has&&hrBridge(a,b),on=hrPlay===k,busy=hrBusy===k;
+  return`<div class="hr"><canvas class="hrc" data-k="${esc(k)}" role="img" aria-label="Sound of both tracks across the transition"></canvas>
+  <div class="hrb"><button type="button" class="ghost go" data-hp="${esc(k)}"${busy?' disabled':''}>${on?'Stop':busy?'Mixing…':'Play the transition'}</button><p role="status">${hrErr===k?'No preview found for one of these tracks.':''}</p></div>
+  <ol>${hrSteps(a,b).map(x=>`<li>${x}</li>`).join('')}</ol>${s?`<p class="hrx">In between, try <a href="${esc(outUrl(s))}" target="_blank" rel="noopener">${esc(s.title)}</a> by ${esc(s.artist)}.</p>`:''}
+  <p class="hrn">Mixed from 30 second previews, so the part you hear may differ from the part you play.</p></div>`}
+// ---- ses
+async function hrLoad(s){
+  if(hrBuf[s.id])return hrBuf[s.id];
+  const {looks}=await lookFor(s);let u='';for(const[t,x]of looks)if(t&&(u=await preview(t,x,/spotify/.test(s.url)?covers[s.url]:'',0)))break;
+  if(!u)throw new Error('yok');
+  const d=await new OfflineAudioContext(2,1,44100).decodeAudioData(await(await fetch(u,{signal:AbortSignal.timeout(20000)})).arrayBuffer());
+  if(d.duration<20)throw new Error('kısa');
+  return hrBuf[s.id]=[d.getChannelData(0),d.getChannelData(d.numberOfChannels>1?1:0)]}
+const hrWav=(o,sr)=>{const n=o[0].length,b=new ArrayBuffer(44+n*4),v=new DataView(b),w=(p,s)=>[...s].forEach((c,i)=>v.setUint8(p+i,c.charCodeAt(0)));
+  w(0,'RIFF');v.setUint32(4,36+n*4,true);w(8,'WAVEfmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,2,true);v.setUint32(24,sr,true);v.setUint32(28,sr*4,true);v.setUint16(32,4,true);v.setUint16(34,16,true);w(36,'data');v.setUint32(40,n*4,true);
+  const p=new Int16Array(b,44);for(let i=0;i<n;i++){p[2*i]=o[0][i]*32767;p[2*i+1]=o[1][i]*32767}return new Blob([b],{type:'audio/wav'})};
+async function hrMake(a,b){
+  const k=hrKey(a,b),kind=hrKind(a,b);if(hrMix[k]&&hrMix[k].kind===kind)return hrMix[k];
+  const [x,y]=await Promise.all([hrLoad(a),hrLoad(b)]);
+  const r=await new Promise((ok,no)=>{const w=new Worker('harman-ses.js?v=396bf097'),t=setTimeout(()=>{w.terminate();no(new Error('slow'))},40000),end=f=>e=>{clearTimeout(t);w.terminate();f(e.data||e)};w.onmessage=end(ok);w.onerror=end(no);w.postMessage({a:x,b:y,sr:44100,kind,na:+a.bpm||0,nb:+b.bpm||0})});
+  return hrMix[k]={kind,ea:r.ea,eb:r.eb,url:URL.createObjectURL(hrWav(r.out,44100))}}
+function hrStop(){hrRun++;hrA.pause();hrPlay=hrBusy=''}
+async function hrGo(k){
+  const [a,b]=k.split('|').map(byId);if(!a||!b)return;
+  if(hrPlay===k){hrStop();drawBuilder();return}
+  hrStop();if(cur)stop();const run=hrRun;hrErr='';
+  // iPhone sesi yalnız dokunuşun içinde açar: önce sessiz bir kayıt başlatılır, hazır olunca aynı oynatıcı kullanılır
+  if(!hrMix[k]){hrA.src=URL.createObjectURL(hrWav([new Float32Array(400),new Float32Array(400)],44100));hrA.play().catch(()=>{});hrBusy=k;hrDraw()}
+  try{const m=await hrMake(a,b);if(run!==hrRun)return;hrBusy='';hrA.src=m.url;hrPlay=k;hrDraw();await hrA.play()}
+  catch(e){if(run!==hrRun)return;hrBusy='';if(hrPlay===k)hrPlay='';else hrErr=k;hrDraw()}}
+hrA.addEventListener('ended',()=>{if(hrPlay){hrPlay='';hrDraw()}});
+// sıra değişti ya da kurucu kapandıysa görünmeyen bir geçiş çalmaya devam etmesin
+function hrCheck(){const has=k=>draft&&draft.ids.some((id,i)=>i&&draft.ids[i-1]+'|'+id===k);if((hrPlay||hrBusy)&&!has(hrPlay||hrBusy))hrStop();if(hrOpen&&!has(hrOpen))hrOpen='';hrPaint()}
+function hrDraw(){if(!draft)return;const f=document.activeElement?.dataset.hp;drawBuilder();if(f)$('sPicked').querySelector('[data-hp]')?.focus({preventScroll:true})}
+// iki şarkının sesi defter çizgileriyle: üstte çıkan, altta giren
+function hrPaint(){
+  const c=$('sPicked').querySelector('.hrc');if(!c||!c.clientWidth)return;const w=c.clientWidth,h=96,d=Math.max(2,Math.ceil(devicePixelRatio||1)),m=hrMix[c.dataset.k],g=c.getContext('2d'),at=hrPlay===c.dataset.k?hrA.currentTime/(hrA.duration||1e9):-1;
+  if(c.width!==w*d){c.width=w*d;c.height=h*d}g.setTransform(d,0,0,d,0,0);g.clearRect(0,0,w,h);
+  for(let r=0;r<24;r++){const y=r*4+2,up=r<12,e=m&&(up?m.ea:m.eb),dist=Math.abs(y-(up?24:72))/23;
+    g.fillStyle='#c4c4c8';g.fillRect(0,y-.25,w,.5);if(!e)continue;g.fillStyle='#141415';
+    for(let x=0;x<w;x+=3){const v=Math.min(1,e[Math.floor(x/w*e.length)]*1.5),t=Math.max(0,Math.min(1,(v-dist)*3+.15));if(v>.02&&t>0)g.fillRect(x,y-t*1.55,3,t*3.1)}}
+  if(at>=0){g.fillStyle='#fff';g.fillRect(at*w-3,0,6,h);g.fillStyle='#000';g.fillRect(at*w-1,0,2,h);requestAnimationFrame(hrPaint)}}
+new ResizeObserver(()=>hrPaint()).observe($('sPicked'));
+$('sPicked').addEventListener('click',e=>{const o=e.target.closest('[data-ho]'),p=e.target.closest('[data-hp]');
+  if(p)hrGo(p.dataset.hp);
+  else if(o){const k=o.dataset.ho;hrStop();hrErr='';hrOpen=hrOpen===k?'':k;drawBuilder();[...$('sPicked').querySelectorAll('[data-ho]')].find(x=>x.dataset.ho===k)?.focus({preventScroll:true})}});
 // ---- haftanın teması
 let theme='';
 function drawTheme(){$('theme').hidden=!theme;$('themeT').textContent=theme;$('themeForm').hidden=!isAdmin;if(isAdmin&&document.activeElement!==$('themeIn'))$('themeIn').value=theme}
@@ -748,8 +812,9 @@ async function measure(url){
   return new Promise((ok,no)=>{const w=new Worker('olcum.js?v=d0aa3b3e'),t=setTimeout(()=>{w.terminate();no(new Error('slow'))},30000);
     w.onmessage=e=>{clearTimeout(t);w.terminate();ok(e.data)};w.onerror=e=>{clearTimeout(t);w.terminate();no(e)};w.postMessage(x,[x.buffer])});
 }
-async function analyseTrack(s){
-  heard=null;const title=s.title||'';let ref=null,looks=[],unsure=false,ms=0;
+// şarkının adı ve sanatçısı: ön izlemeyi aramak için
+async function lookFor(s){
+  const title=s.title||'';let ref=null,looks=[],unsure=false,ms=0;
   const id=(/^https:\/\/open\.spotify\.com\/(?:intl-\w+\/)?track\/(\w{22})/.exec(s.url)||[])[1];
   if(id){
     try{const f=(await getJ('https://api.reccobeats.com/v1/audio-features?ids='+id)).content[0];if(f){ref=f;const t=(await getJ('https://api.reccobeats.com/v1/track?ids='+id)).content[0];looks=[[title,t?t.artists.map(a=>a.name):[]]]}}catch{}
@@ -760,6 +825,10 @@ async function analyseTrack(s){
     if(platform(s.url)==='SoundCloud'&&by){const q=by[1].split(/\s[-–—]\s/);looks=q.length>1?[[q.slice(1).join(' - '),[q[0]]]]:[[by[1],[by[2]]]]}
     else if(p.length>1){looks=[[p.slice(1).join(' - '),[p[0]]]];if(p.length>2)looks.push([p.slice(2).join(' - '),[p[1]]])}
   }
+  return{ref,looks,unsure,ms,id};
+}
+async function analyseTrack(s){
+  heard=null;const title=s.title||'';let ref,looks,unsure,ms,id;({ref,looks,unsure,ms,id}=await lookFor(s));
   if(!title&&!ref)return null;
   let m=null;for(const[t,a]of looks){if(!t)continue;const u=await preview(t,a,id?covers[s.url]:'',ms);if(u){m=await measure(u);break}}
   heard={g:m&&m.g,ref};
