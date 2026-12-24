@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Crate</title>
 <meta name="description" content="Drop a link, rate the energy, build the set together.">
 <meta property="og:title" content="Crate. The next track is yours.">
@@ -17,7 +17,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="stil.css?v=4b90e587">
+<link rel="stylesheet" href="stil.css?v=972cc9c0">
 </head>
 <body>
 <aside id="side" class="paper" aria-label="Sets">
@@ -42,7 +42,7 @@
 <p class="tag1"><b>The next track is yours.</b> Drop a link, rate the energy, build the set together.</p>
 <p class="week" id="theme" hidden><span>Set of the week</span> <b id="themeT"></b></p></div>
 <section class="pod" id="pod" aria-label="Music player">
-<div class="lcd"><div class="lcdTop"><span id="lcdT">Crate</span><button id="pfull" type="button">Full screen<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h6v2.4H6.4V10H4zM14 4h6v6h-2.4V6.4H14zM4 14h2.4v3.6H10V20H4zM17.6 14H20v6h-6v-2.4h3.6z"/></svg></button><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path class="p1" d="M8 5.5v13l11-6.5z"/><path class="p2" d="M7 5h3.6v14H7zm6.4 0H17v14h-3.6z"/></svg></div>
+<div class="lcd"><div class="lcdTop"><button id="lback" type="button" aria-label="Back"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M15.5 4 7.5 12l8 8" fill="none" stroke="currentColor" stroke-width="3"/></svg></button><span id="lcdT">Crate</span><button id="pfull" type="button">Full screen<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h6v2.4H6.4V10H4zM14 4h6v6h-2.4V6.4H14zM4 14h2.4v3.6H10V20H4zM17.6 14H20v6h-6v-2.4h3.6z"/></svg></button><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path class="p1" d="M8 5.5v13l11-6.5z"/><path class="p2" d="M7 5h3.6v14H7zm6.4 0H17v14h-3.6z"/></svg></div>
 <div class="lcdBody"><div id="lflow" hidden></div><ul id="lmenu"></ul><div id="lart" aria-hidden="true"></div>
 <div id="lnow" inert><div class="nowT"><b id="ptitle"></b><span id="pinfo"></span></div><iframe id="pframe" title="Player" allow="autoplay; encrypted-media; fullscreen" allowfullscreen></iframe><div id="spBox" hidden></div>
 <div class="nowB"><a id="popen" target="_blank" rel="noopener">Open link</a><span id="psay" role="status"></span><button id="pclose" type="button">Close</button></div></div></div></div>
@@ -79,7 +79,7 @@
 <div class="foot"><p id="sMsg" role="status"></p><button class="ghost" id="sCancel" type="button">Cancel</button><button class="add" id="sSave" type="button">Save set</button></div>
 </div>
 </section>
-<div class="bar lh"><b id="count">Mersin</b><button class="ghost go" id="playAll" type="button"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z"/></svg>Play all</button></div>
+<div class="bar lh" id="mersinBar"><b id="count">Mersin</b><button class="ghost go" id="playAll" type="button"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z"/></svg>Play all</button></div>
 <p class="frl" id="fr"></p>
 <div class="lt"><button class="lk" id="sideOpen" type="button" aria-controls="side" aria-expanded="false">Sets</button><button class="lk" id="copy" type="button" aria-label="Copy list">Copy<span class="wd"> list</span></button><a aria-label="Open Spotify playlist" class="lk" id="spBtn" href="#" target="_blank" rel="noopener"><span class="wd">On </span>Spotify</a><select aria-label="Sort" id="sort"><option value="energy">Most energy</option><option value="new">Newest</option></select></div>
 <p class="sphint" id="spHint" hidden>The Spotify playlist isn't ready yet.</p>
@@ -101,8 +101,9 @@
 
 </main>
 </div>
+<nav id="tabs" aria-label="Sections"><button type="button" data-tab="pod"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="2.5" width="12" height="19" rx="2.5"/><path d="M9 6h6v4H9z"/><circle cx="12" cy="15.8" r="2.6"/></svg>Player</button><button type="button" data-tab="list"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg>Mersin</button><button type="button" data-tab="add"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v16M4 12h16"/></svg>Drop</button><button type="button" data-tab="pls"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7"/><rect x="13.5" y="3.5" width="7" height="7"/><rect x="3.5" y="13.5" width="7" height="7"/><rect x="13.5" y="13.5" width="7" height="7"/></svg>Playlists</button><button type="button" data-tab="fresh"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.4"/></svg>Fresh sets</button></nav>
 <button id="cineX" type="button" hidden>Close</button>
 <script src="tunel.js?v=7915c0d8"></script>
-<script src="app.js?v=fceae97c"></script>
+<script src="app.js?v=94d3369f"></script>
 </body>
 </html>

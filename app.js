@@ -121,7 +121,7 @@ function render(){
     return `<li data-id="${esc(s.id)}">
       <div class="pic" role="button" tabindex="0" aria-label="Play">${covers[s.url]?`<img src="${esc(covers[s.url])}" alt="" width="60" height="60" loading="lazy">`:cvSvg('nota',60).replace(/--avc:[^;]+/,'--avc:var(--off)')}</div>
       <div class="t">${safe?`<a href="${esc(s.url)}" target="_blank" rel="noopener">${title} <span class="open"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z"/></svg>${s.title||s.genre?'play':''}</span></a>`:title}
-        <div class="meta"><span class="by">${avSvg(avOf(s),20)}${who}</span>${[s.title&&s.genre?esc(s.genre):'',s.bpm?Math.round(s.bpm)+' BPM':'',keyText(s.music_key)?esc(keyText(s.music_key)):'',s.picked?'In the set':''].filter(Boolean).map(x=>`<span class="tag">${x}</span>`).join('')}</div>
+        <div class="meta"><span class="by">${avSvg(avOf(s),20)}${who}</span>${[s.title&&s.genre?esc(s.genre):'',s.bpm?Math.round(s.bpm)+' BPM':'',keyText(s.music_key)?esc(keyText(s.music_key)):'',s.picked?'In the set':''].filter(Boolean).map(x=>`<span class="tag${x===esc(s.genre)?' gn':''}">${x}</span>`).join('')}</div>
         ${s.note?`<div class="nt">${esc(String(s.note).slice(0,160))}</div>`:''}</div>
       <div class="rate">${rater(n,s.id,s.mine)}</div>
       <div class="acts">${isAdmin?`<button class="ghost sm${s.picked?' on':''}" data-pk="${esc(s.id)}">${s.picked?'Remove from set':'Add to set'}</button>`:''}${(s.mine||isAdmin)?`<button class="del" data-del="${esc(s.id)}">Remove</button>`:''}</div>
@@ -257,7 +257,7 @@ function drawBuilder(){
   $('sAvail').innerHTML=songs.filter(x=>!ids.includes(x.id)).map(x=>`<li><span class="sn">${esc(sTitle(x))}<small>Energy ${fmt(x.stars)}${x.genre?' · '+esc(x.genre):''}</small></span><button class="pb" type="button" data-add="${esc(x.id)}" aria-label="Add to set">+</button></li>`).join('')||'<li class="hint">Every track is in the set.</li>';
 }
 async function loadSets(){try{djsets=(await rpc('enerji_sets',{p_token:token}))||[];drawSets();if(curSet)render()}catch{}}
-function openDraft(d){side(false);draft=d?{id:d.id,ids:[...d.song_ids]}:{id:null,ids:[]};$('sName').value=d?d.name:'';$('sMsg').textContent='';drawBuilder();drawSets();$('sName').focus();scrollTo({top:0})}
+function openDraft(d){side(false);draft=d?{id:d.id,ids:[...d.song_ids]}:{id:null,ids:[]};$('sName').value=d?d.name:'';$('sMsg').textContent='';drawBuilder();drawSets();$('sName').focus({preventScroll:phone()});if(phone())goTo('builder');else scrollTo({top:0})}
 function closeDraft(){draft=null;drawBuilder();drawSets();render()}
 $('newSet').addEventListener('click',()=>openDraft(null));
 $('sCancel').addEventListener('click',closeDraft);
@@ -289,7 +289,7 @@ addEventListener('keydown',e=>{if(e.key==='Escape'&&document.body.classList.cont
 wide.addEventListener('change',()=>side(false));
 $('sets').addEventListener('click',e=>{
   const t=e.target.closest('[data-open]');if(!t)return;
-  curSet=t.dataset.open||null;draft=null;drawBuilder();drawSets();render();side(false);scrollTo({top:0});
+  curSet=t.dataset.open||null;draft=null;drawBuilder();drawSets();render();side(false);if(phone())goTo(curSet?'setHead':'mersinBar');else scrollTo({top:0});
 });
 $('setHead').addEventListener('click',async e=>{
   const t=e.target.closest('[data-a]');if(!t)return;const d=djsets.find(x=>x.id===curSet);if(!d)return;
@@ -437,7 +437,7 @@ function podHome(){slide(-1);pod=[{k:'home',i:0}];drawPod()}
 function drawPod(){
   markPl();
   const v=top_(),now=v.k==='now'&&cur;
-  $('lnow').inert=!now;const vid=!!now&&$('pod').dataset.k==='yt';$('pod').classList.toggle('vid',vid);if(!vid)cine(false);$('lmenu').hidden=!!now;const home=!now&&(v.k==='home'||v.k==='now');$('pod').classList.toggle('home',home);if(home)art();
+  $('lnow').inert=!now;$('pod').classList.toggle('deep',pod.length>1);const vid=!!now&&$('pod').dataset.k==='yt';$('pod').classList.toggle('vid',vid);if(!vid)cine(false);$('lmenu').hidden=!!now;const home=!now&&(v.k==='home'||v.k==='now');$('pod').classList.toggle('home',home);if(home)art();
   if(now){drawFlow(null);podRows=[];podKey='now';$('lcdT').textContent=$('ptitle').textContent;return}
   const m=MENUS[v.k==='now'?'home':v.k](v.id);podRows=m.rows;v.i=Math.max(0,Math.min(v.i,podRows.length-1));
   $('lcdT').textContent=m.t;drawFlow(m,v.i);
@@ -523,6 +523,7 @@ function flowSaved(id){mk=[];if(top_().k==='now')return;pod=[{k:'home',i:0},{k:'
 function freshOnly(on,id=''){const b=document.body;b.classList.toggle('vfresh',on);b.classList.toggle('vmix',on&&!!id);
   if(on){mixOpen=id;drawMixes();for(const l of $('mixes').children)l.classList.toggle('pickd',l.dataset.m===id)}}
 function follow(){
+  if(phone())return; // telefonda liste iPod'un altında, görünmeden değişmesin
   const {k,id}=top_();if(draft||k==='now'||k==='make')return;
   const f=k==='mixes'||k==='mix',s=(k==='set'||k==='flow')&&id||null,was=document.body.classList.contains('vfresh');
   if(was&&!f)mixOpen='';
@@ -785,6 +786,25 @@ Object.assign(MENUS,{
   pls:()=>({t:'Playlists',rows:PLAYLISTS.map(p=>({t:p.name,r:p.t.length,on:(plNow()||{}).p===p,go:()=>podGo('plx',p.id)}))}),
   plx:id=>{const p=plById(id),n=plNow();return{t:p.name,rows:p.t.map((t,i)=>({t:t[2],r:t[0],on:!!n&&n.p===p&&n.i===i,go:()=>playPl(id,i)}))}}
 });
+// ---- telefon: altta başparmakla ulaşılan sekmeler, iPod ekranında geri düğmesi
+const phone=()=>innerWidth<680;
+$('lback').addEventListener('click',podBack);
+const TABS={pod:'pod',list:'mersinBar',add:'add',pls:'pls',fresh:'fresh'};
+let tabWait=0;
+const tabOn=k=>{for(const b of $('tabs').children)b.toggleAttribute('aria-current',b.dataset.tab===k)};
+$('tabs').addEventListener('click',e=>{
+  const b=e.target.closest('[data-tab]');if(!b)return;const k=b.dataset.tab;
+  // iPod'un ya da set menüsünün daralttığı sayfayı geri aç, yoksa gidilecek bölüm gizli kalır
+  if(k!=='pod'){freshOnly(false);plsOnly(false);if(curSet){curSet=null;drawSets();render()}}
+  tabOn(k);tabWait=Date.now()+900;
+  if(k==='pod')scrollTo({top:0,behavior:calm?'auto':'smooth'});else goTo(TABS[k]);
+  if(k==='add')$('url').focus({preventScroll:true}); // iPhone klavyeyi yalnız dokunuşun içinde açar
+});
+// kaydırırken bulunulan bölüm işaretlenir
+{let q=false;const see=()=>{q=false;if(!phone()||Date.now()<tabWait)return;let k='pod';
+  for(const [t,id] of Object.entries({add:'add',list:'mersinBar',pls:'pls',fresh:'fresh'})){const e=$(t==='list'&&curSet?'setHead':id);if(e.offsetParent&&e.getBoundingClientRect().top<innerHeight*.3)k=t}
+  if(innerHeight+scrollY>=document.documentElement.scrollHeight-4&&$('fresh').offsetParent)k='fresh';tabOn(k)};
+ addEventListener('scroll',()=>{if(!q){q=true;requestAnimationFrame(see)}},{passive:true});addEventListener('scrollend',()=>{tabWait=0;see()});tabOn('pod')}
 
 drawPick();drawVibe();drawAv();render();
 drawMixes();drawPl_();mixCovers();

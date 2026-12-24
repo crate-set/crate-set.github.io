@@ -301,3 +301,45 @@ body.cine #pframe{visibility:visible;position:fixed;z-index:60;inset:0;margin:au
 #cineX{position:fixed;z-index:61;right:12px;top:12px;min-height:48px;padding:0 20px;border:1px solid #fff;border-radius:6px;background:#000;color:#fff;font:700 15px var(--ui)}
 /* yan tutunca düğme videonun üstüne binmesin: yanda yer ayrılır */
 @media(orientation:landscape){body.cine #pframe{width:min(100vw - 208px,100vh*16/9);width:min(100vw - 208px,100dvh*16/9)}}
+
+/* telefon */
+#tabs,#lback{display:none}
+body{padding-right:env(safe-area-inset-right);padding-top:env(safe-area-inset-top)}
+@media(max-width:1359px){body{padding-left:env(safe-area-inset-left)}}
+#cineX{right:calc(12px + env(safe-area-inset-right))}
+@media(max-width:679px){
+.page{padding:8px 16px calc(150px + env(safe-area-inset-bottom))}
+.tag1{margin-top:12px;font-size:0;width:auto}.tag1 b{font-size:16px;line-height:24px;margin:0}
+.week{margin:0;width:236px;display:flex;gap:6px;line-height:24px}
+.head{height:150px;padding-top:4px}
+.cable{width:238px;height:182px;left:98px;top:-3px}
+.pod{--scr:262px;height:calc(243px + var(--scr))}
+.lcdTop,.pod.vid .lcdTop{grid-template-columns:48px minmax(0,1fr) 48px;height:46px;padding:0;font-size:16px}
+.lcdTop span,.pod.vid .lcdTop span{grid-column:2;text-align:center}.lcdTop>.ic{justify-self:center}
+.pod.vid .lcdTop{grid-template-columns:48px minmax(0,1fr) auto}.pod.vid .lcdTop span{text-align:start}#pfull{margin:0;padding:0 12px 0 8px}
+.pod.deep #lback{display:grid;place-items:center;grid-column:1;grid-row:1;width:48px;height:46px;padding:0;border:0;background:none;color:#000}#lback .ic{width:20px;height:20px}#lback:focus-visible{outline-color:#000;outline-offset:-4px}
+:is(#lmenu,.lmenu) button{height:49px;font-size:16.5px;padding:0 12px}:is(#lmenu,.lmenu) small{font-size:14.5px}
+.pod.home :is(#lmenu,.lmenu){right:36%}:is(#lart,.lart){left:64%}
+.nowB>*{min-height:49px;font-size:14.5px}
+.wheel,.pod.vid .wheel{width:148px;height:148px;margin-top:20px}
+.wheel>button{width:62px;height:44px}#wMenu{left:43px;top:1px}#wPlay{left:43px;bottom:1px}#pprev{left:0;top:43px;width:46px;height:62px}#pnext{right:0;top:43px;width:46px;height:62px}
+#wheel #wSel{left:46px;top:46px;width:56px;height:56px}
+#add,#builder,#setHead,#pls,#fresh,#mersinBar{scroll-margin-top:16px}
+#tabs{position:fixed;z-index:21;inset:auto 0 0;display:grid;grid-template-columns:repeat(5,1fr);padding:0 4px env(safe-area-inset-bottom);background:#111112;box-shadow:0 -1px 0 #3a3a3c}
+#tabs button{display:grid;justify-items:center;align-content:center;gap:4px;height:58px;padding:0;border:0;background:none;color:#a1a1a6;font:600 12px/16px var(--ui);white-space:nowrap}
+#tabs svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8}
+#tabs [aria-current]{color:#fff}#tabs [aria-current] svg{stroke-width:2.4}#tabs button:active{color:#fff}
+#tabs button:focus-visible{outline-offset:-4px}
+#mini{inset:auto 8px calc(66px + env(safe-area-inset-bottom));transform:translateY(calc(140% + 66px))}
+body:is(.vbuild,.cine) #tabs{display:none}
+/* liste: şarkı başına iki satır; başkasının yıldızı tek sayı, kendi şarkında yıldızlar açık kalır */
+#list li{grid-template-columns:66px minmax(0,1fr) auto;margin-bottom:0;padding-right:14px;gap:0 10px}
+#list .pic{margin-top:10px}
+#list .t a{width:auto;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* tür yalnız BPM ya da key yoksa görünür: satır tek kalsın */
+#list .meta{flex-wrap:nowrap;overflow:hidden}#list .meta>*{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#list .meta>*{flex:none}#list .meta>:last-child{flex:0 1 auto}#list .meta .by{flex:none;max-width:132px}#list .gn:has(~.tag){display:none}
+#list .t{grid-column:2/-1}#list li:has(.rt[aria-disabled=true]) .t a{max-width:calc(100% - 56px)}
+#list .rate:has([aria-disabled=true]){position:absolute;right:14px;top:0;height:32px}#list .rt[aria-disabled=true]{display:none}
+#list .rt[aria-disabled=true]+.rv{min-width:0;margin:0}#list .rt[aria-disabled=true]+.rv:not(:empty)::after{content:'★';margin-left:5px;font:14px/32px var(--ui)}
+#list li .acts:not(:empty){grid-column:3}#list li:not(:has([aria-disabled=false])) .acts:not(:empty){grid-column:2/-1}
+}
