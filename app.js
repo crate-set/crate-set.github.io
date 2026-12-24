@@ -26,7 +26,19 @@ nota:['Note','#8a6bb8','<path d="M9.5 17V6.5l9-2V15" fill="none" stroke="current
 disko:['Disco ball','#4f9a9e','<circle cx="12" cy="13" r="7" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M5 13h14M12 6v14M6.5 9.5h11M6.5 16.5h11" stroke="currentColor" stroke-width="1" opacity=".7"/><path d="M12 2.5v3.5" stroke="currentColor" stroke-width="1.4"/>'],
 dalga:['Sound wave','#b8577a','<path d="M4 12v0M7 9v6M10 6v12M13 8.5v7M16 5v14M19 10v4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>']
 };
-const avSvg=(k,size)=>{const a=AV[k];return a?`<span class="av" style="--avc:${a[1]};width:${size}px;height:${size}px" title="${a[0]}"><svg viewBox="0 0 24 24" aria-hidden="true">${a[2]}</svg></span>`:''};
+const cvSvg=(k,size)=>{const a=AV[k];return a?`<span class="av" style="--avc:${a[1]};width:${size}px;height:${size}px" title="${a[0]}"><svg viewBox="0 0 24 24" aria-hidden="true">${a[2]}</svg></span>`:''};
+const avSvg=(k,size)=>AV[k]?`<span class="av avn" style="--i:${Object.keys(AV).indexOf(k)};width:${size}px;height:${size}px" title="${AV[k][0]}"></span>`:'';
+let avMap=new Map();
+const avWho=s=>(s.name||'').trim().toLowerCase();
+const avFill=()=>{
+  const ks=Object.keys(AV),used=new Set();avMap=new Map();
+  const old=[...songs].sort((a,b)=>String(a.created_at).localeCompare(String(b.created_at)));
+  for(const s of old)if(AV[s.avatar])avMap.set(avWho(s),s.avatar);
+  for(const s of old){const w=avWho(s);
+    if(!avMap.has(w)){let h=0;for(const c of w)h=(h*31+c.codePointAt(0))>>>0;let i=h%ks.length;for(let n=0;n<ks.length&&used.has(ks[i]);n++)i=(i+1)%ks.length;avMap.set(w,ks[i])}
+    used.add(avMap.get(w))}
+};
+const avOf=s=>AV[s.avatar]?s.avatar:avMap.get(avWho(s))||'plak';
 let avatar=AV[store.get('enerji.avatar')]?store.get('enerji.avatar'):'';
 const drawAv=()=>{$('avs').innerHTML=Object.entries(AV).map(([k,a])=>`<button type="button" class="avb${avatar===k?' on':''}" data-av="${k}" aria-pressed="${avatar===k}" aria-label="${a[0]}">${avSvg(k,34)}</button>`).join('')};
 
@@ -90,7 +102,7 @@ function render(){
   const rows=visible();
   $('count').innerHTML=(filter==='all'?'Mersin':filter==='set'?'In the set':SETS[filter])+(songs.length?` <small>${rows.length}<span class="vh"> tracks</span></small>`:'');
   const cnt=k=>k==='all'?songs.length:k==='set'?songs.filter(s=>s.picked).length:songs.filter(s=>setsOf(s).includes(k)).length;
-  {const n=[...new Map(songs.map(s=>[s.name||'Someone',s])).values()];$('fr').innerHTML=n.length>1?`<span class="avr">${n.slice(0,5).map(s=>avSvg(s.avatar,28)).join('')}</span>${n.length} friends built this list. The next track is yours.`:'The list friends build, one link at a time.'}
+  avFill();{const n=[...new Map(songs.map(s=>[s.name||'Someone',s])).values()];$('fr').innerHTML=n.length>1?`<span class="avr">${n.slice(0,5).map(s=>avSvg(avOf(s),28)).join('')}</span>${n.length} friends built this list. The next track is yours.`:'The list friends build, one link at a time.'}
   $('chips').innerHTML=[['all','All'],['set','In the set'],...Object.entries(SETS)].filter(([k])=>k==='all'||k===filter||cnt(k)>0).map(([k,l])=>`<button type="button" class="chip${filter===k?' on':''}" data-f="${k}" aria-pressed="${filter===k}">${l} <b>${cnt(k)}</b></button>`).join('');
   const focusId=document.activeElement&&document.activeElement.classList.contains('rt')?document.activeElement.dataset.id:null;
   if(!rows.length){$('list').innerHTML=`<li class="empty" style="display:block">${songs.length?'No tracks in this filter.':(ready?'No tracks yet. Drop the first link!':'Loading…')}</li>`;return}
@@ -100,9 +112,9 @@ function render(){
     const who=esc(s.name||'Someone');
     const n=s.stars>=0.5&&s.stars<=5?Math.round(s.stars*2)/2:0;
     return `<li data-id="${esc(s.id)}"${s.id===cur?' class="now"':''}>
-      <div class="pic" role="button" tabindex="0" aria-label="Play">${covers[s.url]?`<img src="${esc(covers[s.url])}" alt="" width="60" height="60" loading="lazy">`:avSvg('nota',60).replace(/--avc:[^;]+/,'--avc:var(--off)')}</div>
+      <div class="pic" role="button" tabindex="0" aria-label="Play">${covers[s.url]?`<img src="${esc(covers[s.url])}" alt="" width="60" height="60" loading="lazy">`:cvSvg('nota',60).replace(/--avc:[^;]+/,'--avc:var(--off)')}</div>
       <div class="t">${safe?`<a href="${esc(s.url)}" target="_blank" rel="noopener">${title} <span class="open"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z"/></svg>${s.title||s.genre?'play':''}</span></a>`:title}
-        <div class="meta"><span class="by">${avSvg(s.avatar,20)}${who}</span>${[s.title&&s.genre?esc(s.genre):'',s.bpm?Math.round(s.bpm)+' BPM':'',keyText(s.music_key)?esc(keyText(s.music_key)):'',s.picked?'In the set':''].filter(Boolean).map(x=>`<span class="tag">${x}</span>`).join('')}</div>
+        <div class="meta"><span class="by">${avSvg(avOf(s),20)}${who}</span>${[s.title&&s.genre?esc(s.genre):'',s.bpm?Math.round(s.bpm)+' BPM':'',keyText(s.music_key)?esc(keyText(s.music_key)):'',s.picked?'In the set':''].filter(Boolean).map(x=>`<span class="tag">${x}</span>`).join('')}</div>
         ${s.note?`<div class="nt">${esc(String(s.note).slice(0,160))}</div>`:''}</div>
       <div class="rate">${rater(n,s.id,s.mine)}</div>
       <div class="acts">${isAdmin?`<button class="ghost sm${s.picked?' on':''}" data-pk="${esc(s.id)}">${s.picked?'Remove from set':'Add to set'}</button>`:''}${(s.mine||isAdmin)?`<button class="del" data-del="${esc(s.id)}">Remove</button>`:''}</div>
@@ -595,7 +607,7 @@ const clock=s=>{const h=s/3600|0,m=(s%3600)/60|0,x=String(s%60).padStart(2,'0');
 const mixName=t=>t[1]?t[1]+' – '+t[2]:t[2];
 function drawMixes(){
   $('mixes').innerHTML=MIXES.map(m=>{const open=mixOpen===m.id,on=mix===m;
-    return `<li data-m="${m.id}"${on?' class="now"':''}><button type="button" class="pic" data-mp="${m.id}" aria-label="Play ${esc(m.dj)}">${covers[m.url]?`<img src="${esc(covers[m.url])}" alt="" width="60" height="60" loading="lazy">`:avSvg('plak',60).replace(/--avc:[^;]+/,'--avc:var(--off)')}</button>
+    return `<li data-m="${m.id}"${on?' class="now"':''}><button type="button" class="pic" data-mp="${m.id}" aria-label="Play ${esc(m.dj)}">${covers[m.url]?`<img src="${esc(covers[m.url])}" alt="" width="60" height="60" loading="lazy">`:cvSvg('plak',60).replace(/--avc:[^;]+/,'--avc:var(--off)')}</button>
     <div class="t"><button type="button" class="mt" data-mp="${m.id}">${esc(m.dj)}</button><div class="meta"><span class="tag">${esc(m.at)}</span><span class="tag">${esc(m.genre)}</span>${esc(m.date)}</div></div>
     <button type="button" class="ghost sm" data-mo="${m.id}" aria-expanded="${open}">${open?'Hide':m.t.length+' tracks'}</button>
     ${open?`<div class="cue paper"><ol>${m.t.map((t,i)=>`<li data-i="${i}"${on&&i===mixAt?' class="on"':''}>${t[0]===null?`<span class="ct">${m.t.some(x=>x[0]!==null)?'w/':i+1}</span>`:`<button type="button" class="ct" data-mi="${i}" aria-label="Play from ${clock(t[0])}">${clock(t[0])}</button>`}<span class="cn">${t[1]?`<b>${esc(t[2])}</b> ${esc(t[1])}`:`<b>${esc(t[2])}</b>`}</span>${t[2]==='ID'?'':`<a href="https://open.spotify.com/search/${encodeURIComponent((t[1]+' '+t[2]).trim())}" target="_blank" rel="noopener" aria-label="Find ${esc(t[2])} on Spotify">Find</a>`}</li>`).join('')}</ol>
