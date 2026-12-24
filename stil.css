@@ -354,3 +354,5 @@ body:is(.vbuild,.cine) #tabs{display:none}
 
 /* set sayfası bağlantısı */
 .week a{color:#fff;font-weight:700;text-underline-offset:4px;text-decoration-color:#6c6c70}
+/* telefonda seçilen DJ setinin listesi iPod'un hemen altında */
+@media(max-width:679px){body.vmix #fresh>.bar,body.vmix #fresh>.fsub{display:none}body.vmix #mixes{border:0}body.vmix #mixes>.pickd{grid-template-columns:minmax(0,1fr);padding:0;border:0;box-shadow:none}body.vmix .pickd>.pic,body.vmix .pickd .meta{display:none}body.vmix #mixes .cue{margin-top:4px}}

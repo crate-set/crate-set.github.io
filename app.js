@@ -530,8 +530,10 @@ function flowSaved(id){mk=[];if(top_().k==='now')return;pod=[{k:'home',i:0},{k:'
 function freshOnly(on,id=''){const b=document.body;b.classList.toggle('vfresh',on);b.classList.toggle('vmix',on&&!!id);
   if(on){mixOpen=id;drawMixes();for(const l of $('mixes').children)l.classList.toggle('pickd',l.dataset.m===id)}}
 function follow(){
-  if(phone())return; // telefonda liste iPod'un altında, görünmeden değişmesin
   const {k,id}=top_();if(draft||k==='now'||k==='make'||k==='kur')return;
+  if(phone()){ // telefonda yalnız Fresh sets izlenir: seçilen setin listesi iPod'un hemen altına gelir
+    const f=k==='mix',was=document.body.classList.contains('vfresh');if(!f&&!was)return;
+    if(!f)mixOpen='';freshOnly(f,f?id:'');if(!f)drawMixes();return}
   const f=k==='mixes'||k==='mix',s=(k==='set'||k==='flow')&&id||null,was=document.body.classList.contains('vfresh');
   if(was&&!f)mixOpen='';
   freshOnly(f,k==='mix'?id:'');plsOnly(k==='pls'||k==='plx',k==='plx'?id:'');if(was&&!f)drawMixes();
@@ -762,8 +764,16 @@ function mixStep(d){
 }
 // YouTube reklamda kendi süresini (0-60 sn) gönderir: geriye düşen kısa süreyi sayma
 function mixTime(s){if(!mix||(s<60&&s<mixT-5))return;mixT=s;const i=mixPos(s);if(i!==mixAt){mixAt=i;markMix()}}
+// sete dokununca şarkı listesi hemen altında açılır; dokunulan satır yerinden oynamaz, aşağıdaysa yukarı kayar
+function openMix(id){
+  if(mixOpen===id)return;
+  const row=()=>$('mixes').querySelector(`:scope>[data-m="${id}"]`),pic=document.activeElement?.classList.contains('pic'),y=row().getBoundingClientRect().top;
+  mixOpen=id;drawMixes();const l=row();l.querySelector(pic?'.pic':'.mt').focus({preventScroll:true});
+  scrollBy(0,l.getBoundingClientRect().top-y);
+  if(y>innerHeight*.3)scrollBy({top:y-16,behavior:calm?'auto':'smooth'});
+}
 $('mixes').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
-  if(d.mp)playMix(d.mp);
+  if(d.mp){openMix(d.mp);playMix(d.mp)}
   else if(d.mo){mixOpen=mixOpen===d.mo?'':d.mo;drawMixes();$('mixes').querySelector(`[data-mo="${d.mo}"]`).focus({preventScroll:true})}
   else if(d.mi)playMix(b.closest('[data-m]').dataset.m,+d.mi)});
 async function mixCovers(){
