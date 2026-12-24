@@ -37,5 +37,11 @@ function tonality(x){
   for(const p in KP)o[p]=parts.map(c=>{const r=rank(c,p);return[r[0][0],r[0][1],+(r[0][2]-r[1][2]).toFixed(3),+r[0][2].toFixed(2)]});
   return o;
 }
+// enerji için iki ölçü: ses yüksekliği (dB) ve vuruş yoğunluğu
+function guc(x){
+  let r=0;for(const v of x)r+=v*v;let f=0,k=0,pr=null;
+  mags(x,1024,512,m=>{k++;const l=Float32Array.from(m,v=>Math.log1p(20*v));if(pr)for(let i=1;i<l.length;i++)f+=Math.max(0,l[i]-pr[i]);pr=l});
+  return[10*Math.log10(r/x.length+1e-12),f/(k-1)/512];
+}
 // ayrı iş parçacığında çalışır, sayfa takılmaz
-onmessage=e=>postMessage({t:tempo(e.data),k:tonality(e.data)});
+onmessage=e=>postMessage({t:tempo(e.data),k:tonality(e.data),g:guc(e.data)});

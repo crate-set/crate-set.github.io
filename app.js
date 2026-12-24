@@ -249,15 +249,15 @@ function drawSets(){
   document.body.classList.toggle('vset',!!d);document.body.classList.toggle('vbuild',!!draft);
 }
 function drawBuilder(){
-  $('builder').hidden=!draft;if(!draft)return;
-  const ids=draft.ids.filter(byId);draft.ids=ids;
+  $('builder').hidden=!draft;drawKur();if(!draft)return;
+  const ids=draft.ids.filter(byId);draft.ids=ids;const inf=x=>[x.bpm?Math.round(x.bpm)+' BPM':'',(k=>(k.includes('~')?'~':'')+k.replace('~',''))(x.music_key||'')].filter(Boolean).map(esc).join(' · ');
   const b=(a,i,l,t,off)=>`<button class="pb" type="button" data-a="${a}" data-i="${i}" aria-label="${l}"${off?' disabled':''}>${t}</button>`;
-  $('sPicked').innerHTML=ids.map((id,i)=>{const x=byId(id);return `<li><span class="sn">${i+1}. ${esc(sTitle(x))}<small>Energy ${fmt(x.stars)}</small></span>${b('up',i,'Move up','↑',!i)}${b('down',i,'Move down','↓',i===ids.length-1)}${b('out',i,'Remove from set','−')}</li>`}).join('')||'<li class="hint">Add tracks from below.</li>';
-  $('sFlow').innerHTML=ids.map(id=>`<i style="height:${Math.max(10,(byId(id).stars||0)*20)}%"></i>`).join('');
-  $('sAvail').innerHTML=songs.filter(x=>!ids.includes(x.id)).map(x=>`<li><span class="sn">${esc(sTitle(x))}<small>Energy ${fmt(x.stars)}${x.genre?' · '+esc(x.genre):''}</small></span><button class="pb" type="button" data-add="${esc(x.id)}" aria-label="Add to set">+</button></li>`).join('')||'<li class="hint">Every track is in the set.</li>';
+  $('sPicked').innerHTML=ids.map((id,i)=>{const x=byId(id);return `<li><span class="sn">${i+1}. ${esc(sTitle(x))}<small>${inf(x)}</small></span>${b('up',i,'Move up','↑',!i)}${b('down',i,'Move down','↓',i===ids.length-1)}${b('out',i,'Remove from set','−')}</li>`}).join('')||'<li class="hint">Add tracks from below.</li>';
+  $('sFlow').innerHTML=ids.map(id=>`<i style="height:${Math.max(10,flowOf(byId(id))*20)}%"></i>`).join('');
+  $('sAvail').innerHTML=songs.filter(x=>!ids.includes(x.id)).map(x=>`<li><span class="sn">${esc(sTitle(x))}<small>${inf(x)}${x.genre?' · '+esc(x.genre):''}</small></span><button class="pb" type="button" data-add="${esc(x.id)}" aria-label="Add to set">+</button></li>`).join('')||'<li class="hint">Every track is in the set.</li>';
 }
 async function loadSets(){try{djsets=(await rpc('enerji_sets',{p_token:token}))||[];drawSets();if(curSet)render()}catch{}}
-function openDraft(d){side(false);draft=d?{id:d.id,ids:[...d.song_ids]}:{id:null,ids:[]};$('sName').value=d?d.name:'';$('sMsg').textContent='';drawBuilder();drawSets();$('sName').focus({preventScroll:phone()});if(phone())goTo('builder');else scrollTo({top:0})}
+function openDraft(d){side(false);draft=d?{id:d.id,ids:[...d.song_ids]}:{id:null,ids:[]};$('sName').value=d?d.name:'';$('sBy').value=store.get('enerji.name');$('kSay').textContent='';pref.o='';$('sMsg').textContent='';drawBuilder();drawSets();$('sName').focus({preventScroll:phone()});if(phone())goTo('builder');else scrollTo({top:0})}
 function closeDraft(){draft=null;drawBuilder();drawSets();render()}
 $('newSet').addEventListener('click',()=>openDraft(null));
 $('sCancel').addEventListener('click',closeDraft);
@@ -301,8 +301,8 @@ $('setHead').addEventListener('click',async e=>{
 
 async function load(){
   try{
-    const rows=await rpc('enerji_list',{p_token:token});
-    songs=(rows||[]).map(r=>({...r,stars:+r.stars,sets:r.sets||[]}));
+    const [rows,en]=await Promise.all([rpc('enerji_list',{p_token:token}),rpc('enerji_energies',{}).catch(()=>null)]),withE=en&&typeof en==='object';
+    songs=(rows||[]).map(r=>({...r,...(withE?{energy:en[r.id]??null}:{}),stars:+r.stars,sets:r.sets||[]}));
     if(!ready){ready=true;msg('')}
     updBtn();render();loadCovers().then(analyse);drawSets();loadSets();
   }catch(e){if(!ready)msg('Couldn\'t load the crate. Check your connection and refresh.')}
@@ -488,7 +488,11 @@ $('cineX').addEventListener('click',()=>cine(false));
 document.addEventListener('keydown',e=>{if(e.key==='Escape')cine(false)});
 // ---- enerji akışı: setin çizgisi iPod ekranında, tekerlekle üzerinde gezilir; "Make your own" ile herkes kendi setini kurar
 let mk=[];
-const arc=()=>songs.slice().sort((a,b)=>(a.stars||0)-(b.stars||0));
+// akışın yüksekliği yıldızdan değil şarkının sesinden gelir (0-5): herkes yıldızı kendi ölçüsüyle verir.
+// Henüz ölçülmemiş şarkıda yalnız BPM'e bakılır.
+const flowOf=s=>{const e=s.energy!=null?+s.energy:.75+((+s.bpm||125)-125)*.0134;return Math.max(0,Math.min(1,(e-.35)/.65))*5};
+const bpmOf=s=>s.bpm?Math.round(s.bpm)+' BPM':'';
+const arc=()=>songs.slice().sort((a,b)=>flowOf(a)-flowOf(b));
 const mkIds=()=>mk=mk.filter(byId);
 MENUS.flows=()=>({t:'Energy flow',rows:[
   {t:'+ Make your own',r:mkIds().length?nT(mk.length):'',go:()=>podGo('make')},
@@ -496,24 +500,25 @@ MENUS.flows=()=>({t:'Energy flow',rows:[
   ...djsets.map(d=>({t:d.name,r:nSongs(d),go:()=>podGo('flow',d.id)}))]});
 MENUS.flow=id=>{const d=id&&djsets.find(x=>x.id===id);if(id&&!d)return{t:'Set',rows:[],none:'This set is gone'};
   const q=d?d.song_ids.map(byId).filter(Boolean):arc();
-  return{t:d?d.name:'Mersin',line:q,rows:q.map(s=>songRow(s,q)),none:ready?'No tracks yet':'Loading…'}};
+  return{t:d?d.name:'Mersin',line:q,rows:q.map(s=>({...songRow(s,q),r:bpmOf(s)})),none:ready?'No tracks yet':'Loading…'}};
 MENUS.make=()=>{const q=mkIds().map(byId);
-  return{t:'Your set',line:q,at:Math.max(0,q.length-1),empty:'Pick tracks. The line follows.',rows:[
+  return{t:'Your set',line:q,at:Math.max(0,q.length-1),empty:'Pick tracks, or let Crate build it.',rows:[
+    {t:'Build it for me',go:()=>podGo('kur')},
     {t:'Name and save',r:nT(q.length),go(){if(!mk.length)return;freshOnly(false);openDraft(null);draft.ids=[...mk];drawBuilder();goTo('builder')}},
-    ...arc().map(s=>({t:(mk.includes(s.id)?'✓ ':'')+sTitle(s),r:fmt(s.stars||0)+'★',go(){const i=mk.indexOf(s.id);if(i>=0)mk.splice(i,1);else if(mk.length<60)mk.push(s.id);drawPod()}}))]}};
+    ...arc().map(s=>({t:(mk.includes(s.id)?'✓ ':'')+sTitle(s),r:bpmOf(s),go(){const i=mk.indexOf(s.id);if(i>=0)mk.splice(i,1);else if(mk.length<60)mk.push(s.id);drawPod()}}))]}};
 // en yüksek noktadan sonra düşüyorsa kapanış
-function phase(q,i){const v=q.map(s=>s.stars||0),top=Math.max(...v),x=v[i];
+function phase(q,i){const v=q.map(flowOf),top=Math.max(...v),x=v[i];
   if(i>v.lastIndexOf(top)&&x<=top-1)return'Close';return x>=4?'Peak':x>=2.5?'Build':'Warm-up'}
 let flowKey='',flowN=0;
 function drawFlow(m,i){
   const q=m&&m.line,on=!!q&&(q.length>0||!!m.empty);$('pod').classList.toggle('flowing',on);$('lflow').hidden=!on;flowN=on?q.length:0;
   if(!on){flowKey='';return}
   if(m.at!==undefined)i=m.at;
-  const key=JSON.stringify([q.map(s=>[s.id,s.stars]),i]);if(key===flowKey)return;flowKey=key;
+  const key=JSON.stringify([q.map(s=>[s.id,flowOf(s),s.bpm]),i]);if(key===flowKey)return;flowKey=key;
   if(!q.length){$('lflow').innerHTML=`<p>${esc(m.empty)}</p>`;return}
-  const X=n=>q.length>1?4+n/(q.length-1)*92:50,Y=s=>88-(Math.min(5,s.stars||0)/5)*70,P=q.map((s,n)=>[X(n),Y(s)]);
+  const X=n=>q.length>1?4+n/(q.length-1)*92:50,Y=s=>90-flowOf(s)/5*58,P=q.map((s,n)=>[X(n),Y(s)]);
   let d='M'+P[0];for(let n=1;n<P.length;n++){const a=P[n-1],b=P[n],c=(a[0]+b[0])/2;d+=`C${c},${a[1]} ${c},${b[1]} ${b}`}
-  $('lflow').innerHTML=`<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${P.length>1?`<path class="fa" d="${d}L${P[P.length-1][0]},100L${P[0][0]},100Z"/><path class="fl" d="${d}"/>`:''}<path class="fc" d="M${P[i][0]},${P[i][1]}V100"/></svg><i style="left:${P[i][0]}%;top:${P[i][1]}%"></i><b>${phase(q,i)}</b><small>${fmt(q[i].stars||0)}★</small>`;
+  $('lflow').innerHTML=`<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${P.length>1?`<path class="fa" d="${d}L${P[P.length-1][0]},100L${P[0][0]},100Z"/><path class="fl" d="${d}"/>`:''}<path class="fc" d="M${P[i][0]},${P[i][1]}V100"/></svg><i style="left:${P[i][0]}%;top:${P[i][1]}%"></i><b>${phase(q,i)}<em>Crate Energy</em></b><small>${bpmOf(q[i])}</small>`;
 }
 // çizgiye dokunup sürükleyerek de gezilir
 {const f=$('lflow'),go=e=>{if(!flowN||top_().k!=='flow')return;const r=f.getBoundingClientRect(),n=Math.round(((e.clientX-r.left)/r.width*100-4)/92*(flowN-1));top_().i=Math.max(0,Math.min(flowN-1,n));drawPod()};
@@ -524,7 +529,7 @@ function freshOnly(on,id=''){const b=document.body;b.classList.toggle('vfresh',o
   if(on){mixOpen=id;drawMixes();for(const l of $('mixes').children)l.classList.toggle('pickd',l.dataset.m===id)}}
 function follow(){
   if(phone())return; // telefonda liste iPod'un altında, görünmeden değişmesin
-  const {k,id}=top_();if(draft||k==='now'||k==='make')return;
+  const {k,id}=top_();if(draft||k==='now'||k==='make'||k==='kur')return;
   const f=k==='mixes'||k==='mix',s=(k==='set'||k==='flow')&&id||null,was=document.body.classList.contains('vfresh');
   if(was&&!f)mixOpen='';
   freshOnly(f,k==='mix'?id:'');plsOnly(k==='pls'||k==='plx',k==='plx'?id:'');if(was&&!f)drawMixes();
@@ -533,6 +538,68 @@ function follow(){
 }
 $('sets').addEventListener('click',()=>{freshOnly(false);plsOnly(false)});$('newSet').addEventListener('click',()=>{freshOnly(false);plsOnly(false)});
 $('freshAll').addEventListener('click',()=>{podHome();follow()});
+// ---- set kurucu: tercihler (tür, enerji akışı, uzunluk, açılış) bu tarayıcıda kalır; öneri yalnız taslağı doldurur
+const SHAPES={
+  build:['Build',t=>t],
+  peak:['Peak',t=>t<.65?t/.65:1-(t-.65)/.35*.7],
+  waves:['Waves',t=>Math.max(0,Math.min(1,.25+t*.5+.3*Math.sin(t*4*Math.PI-Math.PI/2)))],
+  steady:['Steady',()=>.5]};
+const SIZES=[5,8,12,0];
+let pref={f:'',e:'build',n:8,o:''};
+try{const p=JSON.parse(store.get('enerji.pref')||'{}');if(p.f===''||SETS[p.f])pref.f=p.f;if(SHAPES[p.e])pref.e=p.e;if(SIZES.includes(p.n))pref.n=p.n}catch{}
+const setPref=(k,v)=>{pref[k]=v;const {f,e,n}=pref;store.set('enerji.pref',JSON.stringify({f,e,n}))};
+const fitN=k=>k?songs.filter(s=>setsOf(s).includes(k)).length:songs.length;
+const forKeys=()=>['',...Object.keys(SETS).filter(fitN)];
+const forName=k=>k?SETS[k]:'Anything';
+// Camelot: aynı, komşu sayı ya da aynı sayının diğer harfi uyumlu
+function keyClash(a,b){const p=s=>/^(\d+)([AB])/.exec(s.music_key||''),x=p(a),y=p(b);if(!x||!y)return .3;
+  const d=Math.abs(x[1]-y[1]),n=Math.min(d,12-d);return x[2]===y[2]?(n>1?1:0):(n?1:0)}
+function buildSet(){
+  let pool=songs.filter(s=>!pref.f||setsOf(s).includes(pref.f));const first=byId(pref.o);
+  if(first&&!pool.includes(first))pool.push(first);
+  const n=Math.min(pref.n||60,pool.length,60);if(!n)return[];
+  const st=flowOf,v=pool.map(st).sort((a,b)=>a-b),lo=v[0],hi=v[v.length-1],mid=v[v.length>>1],f=SHAPES[pref.e][1];
+  const want=i=>pref.e==='steady'?mid:lo+(hi-lo)*f(n>1?i/(n-1):0);
+  const at_=(q,i)=>i>=0&&i<n?Math.abs(st(q[i])-want(i))*2:0;
+  const join=(q,i)=>{if(i<1||i>=n)return 0;const a=q[i-1],b=q[i];return keyClash(a,b)*.8+(a.bpm&&b.bpm?Math.max(0,Math.abs(a.bpm-b.bpm)-3)*.12:.2)};
+  const cost=q=>{let c=0;for(let i=0;i<n;i++)c+=at_(q,i)+join(q,i);return c};
+  let best=null,bc=1e9;
+  // rastgele başlangıç + yer değiştirme: her basışta biraz farklı ama kurala uyan bir sıra
+  for(let r=0;r<6;r++){
+    const q=pool.slice();for(let i=q.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[q[i],q[j]]=[q[j],q[i]]}
+    if(first){const i=q.indexOf(first);[q[0],q[i]]=[q[i],q[0]]}
+    const s0=first?1:0;let c=cost(q);
+    for(let k=0;k<1500;k++){const i=s0+(Math.random()*(n-s0)|0),j=s0+(Math.random()*(q.length-s0)|0);if(i===j||i>=n)continue;
+      [q[i],q[j]]=[q[j],q[i]];const d=cost(q);if(d<=c)c=d;else [q[i],q[j]]=[q[j],q[i]]}
+    if(c<bc){bc=c;best=q.slice(0,n)}}
+  return best.map(s=>s.id);
+}
+// kaç şarkı uydu: istenenden azsa söyle, başka türden şarkıyla doldurma
+const builtSay=n=>pref.f&&(!pref.n||n<pref.n)?`${nT(n)} for ${SETS[pref.f]}. That's all of them so far.`:`${nT(n)}, in order. Move anything you like.`;
+const shapeSvg=k=>{let d='';for(let i=0;i<=24;i++)d+=(i?'L':'M')+(2+i*1.5).toFixed(1)+','+(15-SHAPES[k][1](i/24)*12).toFixed(1);return`<svg viewBox="0 0 40 18" aria-hidden="true"><path d="${d}"/></svg>`};
+function drawKur(){
+  const on=!!draft&&!draft.id;$('kur').hidden=!on;$('byF').hidden=!on;$('sHead').textContent=draft&&draft.id?'Edit set':'New set';if(!on)return;
+  const chips=(k,L)=>L.map(([v,h])=>`<button type="button" class="chip${pref[k]===v?' on':''}" data-p="${k}" data-v="${v}" aria-pressed="${pref[k]===v}">${h}</button>`).join('');
+  const put=(id,h)=>{if($(id)._h!==h){$(id)._h=h;$(id).innerHTML=h}};
+  put('kFor',chips('f',forKeys().map(k=>[k,`${forName(k)} <b>${fitN(k)}</b>`])));
+  put('kShape',chips('e',Object.keys(SHAPES).map(k=>[k,shapeSvg(k)+SHAPES[k][0]])));
+  put('kLen',chips('n',SIZES.map(n=>[n,n||'All'])));
+  put('kOpen','<option value="">Pick one for me</option>'+songs.map(s=>`<option value="${esc(s.id)}">${esc(sTitle(s))}</option>`).join(''));
+  $('kOpen').value=byId(pref.o)?pref.o:'';
+  $('kGo').textContent=draft.ids.length?'Build again':'Build it for me';
+}
+$('kur').addEventListener('click',e=>{const b=e.target.closest('[data-p]');if(!b)return;const {p,v}=b.dataset;setPref(p,p==='n'?+v:v);drawKur();
+  $('kur').querySelector(`[data-p="${p}"][data-v="${v}"]`).focus({preventScroll:true})});
+$('kOpen').addEventListener('change',()=>{pref.o=$('kOpen').value});
+$('kGo').addEventListener('click',()=>{if(!draft)return;const ids=buildSet();if(!ids.length){$('kSay').textContent='No tracks yet.';return}draft.ids=ids;drawBuilder();$('kSay').textContent=builtSay(ids.length)});
+$('sBy').addEventListener('change',()=>{const v=$('sBy').value.trim().slice(0,30);store.set('enerji.name',v);$('who').value=v});
+// iPod'da aynı tercihler: satıra basınca sıradaki seçeneğe geçer
+const nextOf=(L,v)=>L[(L.indexOf(v)+1)%L.length];
+MENUS.kur=()=>({t:'Build it for me',rows:[
+  {t:'For',r:forName(pref.f),go(){setPref('f',nextOf(forKeys(),pref.f));drawPod()}},
+  {t:'Energy',r:SHAPES[pref.e][0],go(){setPref('e',nextOf(Object.keys(SHAPES),pref.e));drawPod()}},
+  {t:'Tracks',r:pref.n||'All',go(){setPref('n',nextOf(SIZES,pref.n));drawPod()}},
+  {t:'Build',r:'→',go(){pref.o='';const ids=buildSet();if(!ids.length)return;mk=ids;podBack();top_().i=1;drawPod()}}]});
 // ---- haftanın teması
 let theme='';
 function drawTheme(){$('theme').hidden=!theme;$('themeT').textContent=theme;$('themeForm').hidden=!isAdmin;if(isAdmin&&document.activeElement!==$('themeIn'))$('themeIn').value=theme}
@@ -596,11 +663,11 @@ async function measure(url){
   const b=await(await fetch(url,{signal:AbortSignal.timeout(20000)})).arrayBuffer(),a=await new OfflineAudioContext(1,1,22050).decodeAudioData(b),x=new Float32Array(a.length);
   for(let c=0;c<a.numberOfChannels;c++){const d=a.getChannelData(c);for(let i=0;i<d.length;i++)x[i]+=d[i]/a.numberOfChannels}
   if(a.duration<20)return null;
-  return new Promise((ok,no)=>{const w=new Worker('olcum.js?v=a6b64d86'),t=setTimeout(()=>{w.terminate();no(new Error('slow'))},30000);
+  return new Promise((ok,no)=>{const w=new Worker('olcum.js?v=d0aa3b3e'),t=setTimeout(()=>{w.terminate();no(new Error('slow'))},30000);
     w.onmessage=e=>{clearTimeout(t);w.terminate();ok(e.data)};w.onerror=e=>{clearTimeout(t);w.terminate();no(e)};w.postMessage(x,[x.buffer])});
 }
 async function analyseTrack(s){
-  const title=s.title||'';let ref=null,looks=[],unsure=false,ms=0;
+  heard=null;const title=s.title||'';let ref=null,looks=[],unsure=false,ms=0;
   const id=(/^https:\/\/open\.spotify\.com\/(?:intl-\w+\/)?track\/(\w{22})/.exec(s.url)||[])[1];
   if(id){
     try{const f=(await getJ('https://api.reccobeats.com/v1/audio-features?ids='+id)).content[0];if(f){ref=f;const t=(await getJ('https://api.reccobeats.com/v1/track?ids='+id)).content[0];looks=[[title,t?t.artists.map(a=>a.name):[]]]}}catch{}
@@ -613,6 +680,7 @@ async function analyseTrack(s){
   }
   if(!title&&!ref)return null;
   let m=null;for(const[t,a]of looks){if(!t)continue;const u=await preview(t,a,id?covers[s.url]:'',ms);if(u){m=await measure(u);break}}
+  heard={g:m&&m.g,ref};
   const near=(a,b)=>Math.abs(a/b-1)<.012;
   if(!m&&!ref&&unsure)throw new Error('artist');
   if(!m)return ref&&ref.tempo>=90&&ref.tempo<=160?{bpm:ref.tempo,key:''}:null;
@@ -625,6 +693,11 @@ async function analyseTrack(s){
     const[c,n]=Object.entries(v).sort((a,b)=>b[1]-a[1])[0];if(n>=6)key=c+'~'}
   return{bpm:m.t.bpm,key};
 }
+// enerji 0-1: ses yüksekliği, vuruş yoğunluğu ve BPM; ReccoBeats şarkıyı biliyorsa onunla ortalaması.
+// Katsayılar 42 şarkının tarayıcıda açılan ön izlemesinden (test: tolc.js), ReccoBeats enerjisine göre ayarlandı (2026-12-24).
+const energyOf=(g,bpm,ref)=>{const p=g&&bpm?Math.max(0,Math.min(1,-1.20244+.0131*g[0]+1.40844*g[1]+.01329*bpm)):null,r=ref&&ref.energy>=0?ref.energy:null;return p===null?r:r===null?p:(p+r)/2};
+let heard=null;
+const lacks=s=>s.bpm==null||('energy' in s&&s.energy==null);
 let analysing=false;
 // Açık kalmış eski sekme: geri dönülünce yeni sürüm varsa ve kimse bir şey yazmıyor/dinlemiyorsa yenile
 const myApp=(document.querySelector('script[src*="app.js"]')||{}).src||'';let lookedAt=Date.now();
@@ -639,13 +712,13 @@ async function analyse(){
   let tries={};try{tries=JSON.parse(store.get('enerji.bpm2')||'{}')||{}}catch{}
   const seen=new Set();
   try{for(;;){
-    const s=[...songs].sort((a,b)=>b.mine-a.mine).find(x=>x.bpm==null&&!seen.has(x.id)&&(tries[x.id]||0)<3);if(!s)break;
-    seen.add(s.id);finding=s.id;render();
+    const s=[...songs].sort((a,b)=>b.mine-a.mine).find(x=>lacks(x)&&!seen.has(x.id)&&(tries[x.id+(x.bpm==null?'':'e')]||0)<3);if(!s)break;
+    seen.add(s.id);const had=s.bpm!=null,tk=s.id+(had?'e':'');finding=s.id;render();
     try{
       const r=await analyseTrack(s);
-      if(r){const bpm=Math.round(r.bpm);await rpc('enerji_set_analysis',{p_token:token,p_id:s.id,p_bpm:bpm,p_key:r.key||null});const x=byId(s.id);if(x){x.bpm=bpm;x.music_key=r.key||null}tries[s.id]=3}
-      else tries[s.id]=3;
-    }catch{tries[s.id]=(tries[s.id]||0)+1}
+      if(r&&!had){const bpm=Math.round(r.bpm);await rpc('enerji_set_analysis',{p_token:token,p_id:s.id,p_bpm:bpm,p_key:r.key||null});const x=byId(s.id);if(x){x.bpm=bpm;x.music_key=r.key||null}}
+      tries[tk]=3;const x=byId(s.id),en=x&&'energy' in x&&x.energy==null&&heard?energyOf(heard.g,+x.bpm,heard.ref):null;if(en!==null){await rpc('enerji_set_energy',{p_token:token,p_id:s.id,p_energy:+en.toFixed(3)});x.energy=en}
+    }catch{tries[tk]=(tries[tk]===3?0:tries[tk]||0)+1}
     store.set('enerji.bpm2',JSON.stringify(tries));finding='';render();
   }}finally{finding='';analysing=false}
 }
