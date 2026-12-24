@@ -290,3 +290,14 @@ background:linear-gradient(90deg,transparent var(--m),#a9a9ad var(--m) calc(var(
 
 #list li[data-id]{cursor:pointer}#list .rt[aria-disabled=false]{cursor:pointer}
 #psay{font-weight:700}
+
+/* YouTube: ekranın üst çubuğunda "Full screen"; çubuk büyür, tekerlek yerinden oynamaz */
+#pfull{display:none;align-items:center;gap:7px;height:100%;padding:0 6px 0 12px;margin-right:-6px;border:0;background:none;color:#000;font:700 14px var(--dev);white-space:nowrap}
+.pod.vid #pfull{display:flex}.pod.vid .lcdTop{grid-template-columns:minmax(0,1fr) auto;height:46px;padding-left:9px}.pod.vid .lcdTop span{grid-column:1;text-align:start}.pod.vid .lcdTop>.ic{display:none}.pod.vid .wheel{margin-top:10px}
+#pfull:focus-visible{outline-color:#000;outline-offset:-4px}
+body.cine{overflow:hidden}body.cine::after{content:'';position:fixed;inset:0;z-index:58;background:#000}
+body.cine .left{zoom:1;z-index:60}body.cine .left *{visibility:hidden}body.cine .cable{display:none}body.cine #mini{display:none}
+body.cine #pframe{visibility:visible;position:fixed;z-index:60;inset:0;margin:auto;width:min(100vw,100vh*16/9);width:min(100vw,100dvh*16/9);height:auto;aspect-ratio:16/9}
+#cineX{position:fixed;z-index:61;right:12px;top:12px;min-height:48px;padding:0 20px;border:1px solid #fff;border-radius:6px;background:#000;color:#fff;font:700 15px var(--ui)}
+/* yan tutunca düğme videonun üstüne binmesin: yanda yer ayrılır */
+@media(orientation:landscape){body.cine #pframe{width:min(100vw - 208px,100vh*16/9);width:min(100vw - 208px,100dvh*16/9)}}

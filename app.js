@@ -437,7 +437,7 @@ function podHome(){slide(-1);pod=[{k:'home',i:0}];drawPod()}
 function drawPod(){
   markPl();
   const v=top_(),now=v.k==='now'&&cur;
-  $('lnow').inert=!now;$('lmenu').hidden=!!now;const home=!now&&(v.k==='home'||v.k==='now');$('pod').classList.toggle('home',home);if(home)art();
+  $('lnow').inert=!now;const vid=!!now&&$('pod').dataset.k==='yt';$('pod').classList.toggle('vid',vid);if(!vid)cine(false);$('lmenu').hidden=!!now;const home=!now&&(v.k==='home'||v.k==='now');$('pod').classList.toggle('home',home);if(home)art();
   if(now){drawFlow(null);podRows=[];podKey='now';$('lcdT').textContent=$('ptitle').textContent;return}
   const m=MENUS[v.k==='now'?'home':v.k](v.id);podRows=m.rows;v.i=Math.max(0,Math.min(v.i,podRows.length-1));
   $('lcdT').textContent=m.t;drawFlow(m,v.i);
@@ -474,6 +474,18 @@ $('wMenu').addEventListener('click',podBack);$('wSel').addEventListener('click',
 $('pod').addEventListener('keydown',e=>{const k=e.key;if(k==='ArrowDown')podMove(1);else if(k==='ArrowUp')podMove(-1);else if(k==='Escape')podBack();else return;e.preventDefault()});
 // iPod ekrandan çıkınca üstte küçük bir şerit kalsın
 new IntersectionObserver(([e])=>document.body.classList.toggle('away',!e.isIntersecting),{threshold:.15}).observe($('pod'));
+// ---- YouTube videosunu büyüt: tarayıcı izin veriyorsa gerçek tam ekran, iPhone'da (tek öğeyi büyütemiyor) video sayfayı kaplar
+// iframe taşınmaz, yalnız CSS değişir: video baştan yüklenmez
+let cineY=0;
+function cine(on){
+  const c=document.body.classList;if(c.contains('cine')===on)return;
+  if(on)cineY=scrollY;c.toggle('cine',on);$('cineX').hidden=!on;
+  if(on)$('cineX').focus({preventScroll:true});else{scrollTo(0,cineY);if($('pod').classList.contains('vid'))$('pfull').focus({preventScroll:true})}
+}
+$('pfull').addEventListener('click',()=>{const f=$('pframe');
+  if(f.requestFullscreen&&document.fullscreenEnabled)f.requestFullscreen().catch(()=>cine(true));else cine(true)});
+$('cineX').addEventListener('click',()=>cine(false));
+document.addEventListener('keydown',e=>{if(e.key==='Escape')cine(false)});
 // ---- enerji akışı: setin çizgisi iPod ekranında, tekerlekle üzerinde gezilir; "Make your own" ile herkes kendi setini kurar
 let mk=[];
 const arc=()=>songs.slice().sort((a,b)=>(a.stars||0)-(b.stars||0));
