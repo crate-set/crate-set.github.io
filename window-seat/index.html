@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Window seat · Crate</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="5 tracks, in order, with who left each one.">
+<meta property="og:title" content="Window seat">
+<meta property="og:description" content="A Crate set. The next track is yours.">
+<meta property="og:type" content="website">
+<meta property="og:image" content="https://crate-set.github.io/window-seat/kapak.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#0b0b0c">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0b0b0c;--ink:#f4f4f5;--mute:#a1a1a6;--line:#2c2c2e;--type:'IBM Plex Mono',ui-monospace,monospace;--ui:Manrope,system-ui,sans-serif}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:500 16px/1.5 var(--ui);overflow-x:clip}
+a{color:inherit}button{font:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:2px solid currentColor;outline-offset:3px}
+.wrap{width:min(1240px,100% - 32px);margin-inline:auto}
+header{display:flex;align-items:center;justify-content:space-between;min-height:72px}
+header>a{display:flex;align-items:center;min-height:44px}
+.logo{display:block;width:104px;height:auto;fill:currentColor}
+.txt{display:inline-flex;align-items:center;min-height:44px;padding:0;border:0;background:none;font-weight:600;font-size:15px;text-decoration:underline;text-decoration-color:#6c6c70;text-underline-offset:5px}
+.txt:hover{text-decoration-color:currentColor}
+main{padding-bottom:56px;display:grid;grid-template-rows:auto 1fr;grid-template-columns:minmax(0,1.42fr) minmax(0,1fr);gap:0 40px;align-items:start}
+.film{position:relative;aspect-ratio:16/9;background:#f5f5f3;overflow:hidden}
+.film canvas,.card canvas{display:block;width:100%;height:100%}
+.film p{position:absolute;right:0;top:0;margin:0;padding:8px 14px;background:#0b0b0c;font-size:14px;font-weight:600}
+h1{margin:26px 0 0;font:800 clamp(44px,6.4vw,84px)/.98 var(--ui);letter-spacing:-.045em}
+.sub{margin:12px 0 0;color:var(--mute)}
+.acts{display:flex;flex-wrap:wrap;align-items:center;gap:8px 24px;margin-top:22px}
+.go{display:inline-flex;align-items:center;min-height:48px;padding:0 22px;border:0;border-radius:4px;background:#fff;color:#000;font-weight:700;text-decoration:none}
+.go:hover{background:#dcdcde}
+.paper{--m:54px;color:#141415;background:linear-gradient(90deg,transparent var(--m),#a9a9ad var(--m) calc(var(--m) + 1px),transparent calc(var(--m) + 1px)),repeating-linear-gradient(transparent 0 31px,#d9d9da 31px 32px),#f5f5f3;font:400 14px/32px var(--type)}
+.book{grid-area:1/2/3/3;padding:32px 0 64px;box-shadow:0 24px 40px -18px #000}
+.book h2{margin:0 0 32px;padding-left:68px;font:600 16px/32px var(--type)}
+ol{list-style:none;margin:0;padding:0}
+.book li{display:grid;grid-template-columns:54px minmax(0,1fr) auto;padding-right:18px;margin-bottom:32px}
+.book li:last-child{margin:0}
+.no{text-align:center;color:#626266}
+.ti{grid-area:1/2/2/4;padding-left:14px}.ti a{margin-right:52px}
+.ti>*{display:block;height:32px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.ti a{font:600 16px/32px var(--type);text-decoration:none}.ti a:hover{text-decoration:underline;text-underline-offset:4px}
+.ti span{color:#626266}.ti b,.card b{color:#141415;font-weight:600}
+.sh{grid-area:1/3;align-self:start;height:44px;margin-top:-6px;padding:0 0 0 14px;border:0;background:none;color:#141415;font:500 14px/44px var(--type);text-decoration:underline;text-underline-offset:4px;text-decoration-color:#a9a9ad}.sh:hover{text-decoration-color:#000}
+.flow{margin:36px 0 0;padding:24px 0 0;border-top:1px solid var(--line)}
+.flow h2{margin:0;font:700 22px/1.3 var(--ui);letter-spacing:-.02em}
+.flow svg{display:block;width:100%;height:210px;margin-top:0;overflow:visible}
+.flow text{fill:var(--ink);font:600 16px var(--type);text-anchor:middle}.flow text.n{fill:var(--mute);font:400 14px var(--type)}
+dialog{width:min(420px,100% - 32px);max-height:none;padding:0;border:0;background:none;color:var(--ink);margin:auto}
+dialog::backdrop{background:#000000d9}
+.card{padding:32px 24px 32px 74px;min-height:512px;position:relative}
+.card .logo{width:92px;color:#141415;margin-bottom:4px;height:28px}
+.card p{margin:0}.card .big{font:600 30px/32px var(--type);letter-spacing:-.04em;margin:32px 0;overflow-wrap:anywhere}
+.card .strip{position:absolute;left:0;right:0;bottom:0;height:160px}
+.card .k{color:#626266}
+.under{display:flex;justify-content:space-between;align-items:center;padding-top:14px}
+#say{position:fixed;left:50%;bottom:24px;translate:-50% 0;padding:12px 20px;background:#fff;color:#000;font-weight:700;border-radius:4px;opacity:0;pointer-events:none;transition:opacity .2s}#say.on{opacity:1}
+@media(max-width:900px){main{grid-template-columns:minmax(0,1fr)}.book{grid-area:auto;margin-top:36px}}
+@media(max-width:600px){.film{width:100vw;margin-left:-16px;aspect-ratio:5/4}h1{margin-top:20px}.acts .go{width:100%;justify-content:center}.flow{margin-top:48px}.book{margin-inline:-16px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style></head><body>
+<header class="wrap"><a href="../" aria-label="Crate"><svg class="logo" viewBox="0 0 300 91.4" aria-hidden="true" focusable="false"><path fill-rule="evenodd" d="M216.4 20L216.4 0L195 5.7L195 20L184.3 20L184.3 36.4L195 36.4L195 91.4L231.4 91.4L231.4 75L216.4 75L216.4 36.4L231.4 36.4L231.4 20ZM62.9 91.4L62.9 65L44.3 65L44.3 75L20.7 75L20.7 36.4L44.3 36.4L44.3 48.4L62.9 43.5L62.9 20L0 20L0 91.4ZM67.1 20L67.1 91.4L88.6 91.4L88.6 45L112.9 38.5L112.9 20ZM117.1 20L117.1 36.4L159.3 36.4L159.3 48.6L117.1 48.6L117.1 91.4L180 91.4L180 20ZM160 77.9L137.1 77.9L137.1 62.1L160 62.1ZM300 74.3L256.4 74.3L256.4 62.9L300 62.9L300 20L235.7 20L235.7 91.4L300 91.4ZM279.3 50L256.4 50L256.4 35.7L279.3 35.7Z"/></svg></a><button class="txt" id="link">Copy link</button></header>
+<main class="wrap">
+<section>
+<div class="film"><canvas id="pic" role="img" aria-label="DJ controller with lit jog wheels and a notebook on a black table, city lights behind a rainy window, drawn with the lines of a notebook"></canvas><p>Mix not recorded yet</p></div>
+<h1 id="name"></h1><p class="sub" id="sub"></p>
+<div class="acts"><a class="go" href="../#add">Leave the next track</a><button class="txt" id="copy">Copy tracklist</button></div>
+</section>
+<section class="book paper"><h2 id="count"></h2><ol id="rows"></ol></section>
+<section class="flow"><h2 id="tempo"></h2><svg id="chart" role="img"></svg></section>
+</main>
+<dialog id="dlg" aria-labelledby="dT"><div class="card paper"><svg class="logo" viewBox="0 0 300 91.4" aria-hidden="true" focusable="false"><path fill-rule="evenodd" d="M216.4 20L216.4 0L195 5.7L195 20L184.3 20L184.3 36.4L195 36.4L195 91.4L231.4 91.4L231.4 75L216.4 75L216.4 36.4L231.4 36.4L231.4 20ZM62.9 91.4L62.9 65L44.3 65L44.3 75L20.7 75L20.7 36.4L44.3 36.4L44.3 48.4L62.9 43.5L62.9 20L0 20L0 91.4ZM67.1 20L67.1 91.4L88.6 91.4L88.6 45L112.9 38.5L112.9 20ZM117.1 20L117.1 36.4L159.3 36.4L159.3 48.6L117.1 48.6L117.1 91.4L180 91.4L180 20ZM160 77.9L137.1 77.9L137.1 62.1L160 62.1ZM300 74.3L256.4 74.3L256.4 62.9L300 62.9L300 20L235.7 20L235.7 91.4L300 91.4ZM279.3 50L256.4 50L256.4 35.7L279.3 35.7Z"/></svg><p class="k" id="dK"></p><p class="big" id="dT"></p><p id="dA"></p><p>left by <b id="dB"></b></p><div class="strip"><canvas id="dP" aria-hidden="true"></canvas></div></div>
+<div class="under"><button class="go" id="dC">Copy card link</button><button class="txt" id="dX">Close</button></div></dialog>
+<div id="say" role="status"></div>
+<script src="../hata.js" data-v="window-seat"></script>
+<script>{
+// One object per set; the page draws itself from it.
+const SET={name:'Window seat',month:'January 2027',by:'küsschen33',tracks:[
+ {id:'unbound',t:'Unbound',a:'Anderholm, Alexandra Pride',by:'Serdocan',bpm:122,u:'29ViLdGrAB7UEpno3ChkVM'},
+ {id:'adore-u',t:'adore u',a:'Fred again.., Obongjayar',by:'küsschen33',bpm:124,u:'3YgtkOxZsTuaZdL8McA1FQ'},
+ {id:'hard2sleep',t:'Hard2Sleep',a:'Swimming Paul, Beaux Neptune',by:'küsschen33',bpm:132,u:'5FwoblKmorXIz0hFuaqOqL'},
+ {id:'problemsss',t:'Problemsss',a:'Swimming Paul, Bobbie Johnson',by:'küsschen33',bpm:135,u:'6xkrfrsmz7GWkIbmPd7owG'},
+ {id:'trapped',t:'Trapped (Tommy Mc Remix)',a:'Kolter, Tommy Mc',by:'küsschen33',bpm:138,u:'2WtvpfhAdbQ9yYJGz5uMUv'}]};
+const $=i=>document.getElementById(i),T=SET.tracks,esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const base=location.href.split('#')[0];
+let timer;const say=m=>{const s=$('say');(($('dlg').open)?$('dlg'):document.body).append(s);s.textContent=m;s.classList.add('on');clearTimeout(timer);timer=setTimeout(()=>s.classList.remove('on'),1800)};
+const copy=(x,m)=>{try{navigator.clipboard.writeText(x).then(()=>say(m),()=>say('Copy is blocked here'))}catch{say('Copy is blocked here')}};
+$('name').textContent=SET.name;$('sub').textContent=SET.month+', mixed by '+SET.by;
+$('count').textContent=T.length+' tracks, in order';
+$('rows').innerHTML=T.map((s,i)=>`<li><span class="no">${i+1}</span><div class="ti"><a href="https://open.spotify.com/track/${esc(s.u)}" target="_blank" rel="noopener">${esc(s.t)}</a><span>${esc(s.a)}</span><span>left by <b>${esc(s.by)}</b></span></div><button class="sh" data-i="${i}" aria-label="Open the card for ${esc(s.t)}">Card</button></li>`).join('');
+$('link').onclick=()=>copy(base,'Link copied');
+$('copy').onclick=()=>copy(SET.name+'\n\n'+T.map((s,i)=>`${i+1}. ${s.a} - ${s.t} (left by ${s.by})`).join('\n'),'Tracklist copied');
+// Crate's picture style: every photo is drawn with the ruled lines of the notebook, thicker where it is dark.
+const photo=new Image(),still=matchMedia('(prefers-reduced-motion:reduce)').matches;
+const lines=(cv,grow,cut)=>{const w=cv.clientWidth,h=cv.clientHeight;if(!w||!photo.naturalWidth)return;
+ const d=Math.max(2,Math.min(3,Math.ceil(devicePixelRatio||1))),gap=w<500?3:4,n=Math.ceil(h/gap),m=Math.ceil(w/2);
+ if(cv.width!==w*d||cv.height!==h*d){cv.width=w*d;cv.height=h*d}
+ const key=[w,h,cut].join();if(cv.key!==key){const o=document.createElement('canvas');o.width=m;o.height=n;const c=o.getContext('2d',{willReadFrequently:true}),W=photo.naturalWidth,H=photo.naturalHeight,s=Math.max(w/W,h/H),sw=w/s,sh=h/s;
+  c.imageSmoothingQuality='high';c.drawImage(photo,(W-sw)*.5,(H-sh)*cut,sw,sh,0,0,m,n);const p=c.getImageData(0,0,m,n).data;cv.tone=Float32Array.from({length:m*n},(_,i)=>1-p[i*4]/255);cv.key=key}
+ const g=cv.getContext('2d');g.setTransform(d,0,0,d,0,0);g.fillStyle='#f5f5f3';g.fillRect(0,0,w,h);g.fillStyle='#0e0e0f';g.beginPath();
+ for(let r=0;r<n;r++){const y=(r+.5)*gap,half=x=>{const k=Math.max(0,Math.min(1,grow*1.6-x/m*.6));return(.3+cv.tone[r*m+x]*(gap-.55)*k)/2};
+  g.moveTo(0,y-half(0));for(let x=1;x<m;x++)g.lineTo(x*2,y-half(x));g.lineTo(w,y-half(m-1));g.lineTo(w,y+half(m-1));for(let x=m-1;x>=0;x--)g.lineTo(x*2,y+half(x));g.closePath()}
+ g.fill()};
+let ready=still;photo.onload=()=>{if(still)return lines($('pic'),1,.5);let t0;const step=t=>{t0??=t;const k=Math.min(1,(t-t0)/1500);lines($('pic'),1-(1-k)**3,.5);if(k<1)requestAnimationFrame(step);else ready=true};requestAnimationFrame(step)};
+const rp=new ResizeObserver(()=>{if(ready)lines($('pic'),1,.5)});rp.observe($('pic'));
+const rd=new ResizeObserver(()=>lines($('dP'),1,.9));rd.observe($('dP'));
+photo.src='foto.jpg';
+let open=0;
+const show=i=>{const s=T[open=i];$('dK').textContent=`Track ${i+1} of ${SET.name}`;$('dT').textContent=s.t;$('dA').textContent=s.a;$('dB').textContent=s.by;if(!$('dlg').open)$('dlg').showModal()};
+$('rows').onclick=e=>{const b=e.target.closest('.sh');if(b){history.replaceState(null,'','#'+T[b.dataset.i].id);show(+b.dataset.i)}};
+$('dC').onclick=()=>copy(base+'#'+T[open].id,'Card link copied');
+$('dX').onclick=()=>$('dlg').close();
+$('dlg').onclick=e=>{if(e.target===$('dlg'))$('dlg').close()};
+$('dlg').onclose=()=>history.replaceState(null,'',location.pathname+location.search);
+const route=()=>{const i=T.findIndex(s=>'#'+s.id===location.hash);if(i>=0)show(i)};addEventListener('hashchange',route);route();
+const lo=Math.min(...T.map(s=>s.bpm)),hi=Math.max(...T.map(s=>s.bpm));
+$('tempo').textContent=`From ${T[0].bpm} to ${T.at(-1).bpm} BPM`;
+const draw=()=>{const v=$('chart'),w=v.clientWidth,h=210,p=T.map((s,i)=>[(i+.5)*w/T.length,150-(s.bpm-lo)/((hi-lo)||1)*96]),wide=w>1100;
+ v.setAttribute('viewBox',`0 0 ${w} ${h}`);v.setAttribute('aria-label',T.map(s=>`${s.t} ${s.bpm} BPM`).join(', '));
+ v.innerHTML=`<path d="M0 172H${w}" stroke="#2c2c2e"/><path d="M${p.map(q=>q.join(' ')).join('L')}" fill="none" stroke="#fff" stroke-width="2"/>`+p.map(([x,y],i)=>`<circle cx="${x}" cy="${y}" r="5" fill="#fff"/><text x="${x}" y="${y-18}">${T[i].bpm}</text><text class="n" x="${x}" y="198">${wide?esc(T[i].t):i+1}</text>`).join('')};
+const ro=new ResizeObserver(draw);ro.observe($('chart'));
+}</script></body></html>

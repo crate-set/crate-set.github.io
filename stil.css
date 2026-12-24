@@ -351,3 +351,6 @@ body:is(.vbuild,.cine) #tabs{display:none}
 #list .rt[aria-disabled=true]+.rv{min-width:0;margin:0}#list .rt[aria-disabled=true]+.rv:not(:empty)::after{content:'★';margin-left:5px;font:14px/32px var(--ui)}
 #list li .acts:not(:empty){grid-column:3}#list li:not(:has([aria-disabled=false])) .acts:not(:empty){grid-column:2/-1}
 }
+
+/* set sayfası bağlantısı */
+.week a{color:#fff;font-weight:700;text-underline-offset:4px;text-decoration-color:#6c6c70}
