@@ -562,6 +562,8 @@ const forName=k=>k?SETS[k]:'Anything';
 // Camelot: aynı, komşu sayı ya da aynı sayının diğer harfi uyumlu
 function keyClash(a,b){const p=s=>/^(\d+)([AB])/.exec(s.music_key||''),x=p(a),y=p(b);if(!x||!y)return .3;
   const d=Math.abs(x[1]-y[1]),n=Math.min(d,12-d);return x[2]===y[2]?(n>1?1:0):(n?1:0)}
+// tonu uyan komşu, enerji çizgisinden biraz sapmaya değer; 6 BPM'den büyük sıçramaya değmez
+const KW=3;
 function buildSet(){
   let pool=songs.filter(s=>!pref.f||setsOf(s).includes(pref.f));const first=byId(pref.o);
   if(first&&!pool.includes(first))pool.push(first);
@@ -569,7 +571,7 @@ function buildSet(){
   const st=flowOf,v=pool.map(st).sort((a,b)=>a-b),lo=v[0],hi=v[v.length-1],mid=v[v.length>>1],f=SHAPES[pref.e][1];
   const want=i=>pref.e==='steady'?mid:lo+(hi-lo)*f(n>1?i/(n-1):0);
   const at_=(q,i)=>i>=0&&i<n?Math.abs(st(q[i])-want(i))*2:0;
-  const join=(q,i)=>{if(i<1||i>=n)return 0;const a=q[i-1],b=q[i];return keyClash(a,b)*.8+(a.bpm&&b.bpm?Math.max(0,Math.abs(a.bpm-b.bpm)-3)*.12:.2)};
+  const join=(q,i)=>{if(i<1||i>=n)return 0;const a=q[i-1],b=q[i];const t=Math.abs(a.bpm-b.bpm);return keyClash(a,b)*KW+(a.bpm&&b.bpm?Math.max(0,t-3)*.12+Math.max(0,t-6)*.5:.2)};
   const cost=q=>{let c=0;for(let i=0;i<n;i++)c+=at_(q,i)+join(q,i);return c};
   let best=null,bc=1e9;
   // rastgele başlangıç + yer değiştirme: her basışta biraz farklı ama kurala uyan bir sıra
@@ -618,7 +620,7 @@ const dB=(a,b)=>a.bpm&&b.bpm?Math.round(b.bpm)-Math.round(a.bpm):null;
 const fits=(a,b)=>!rough(a,b).length;
 // iki şarkı arasındaki geçişin bedeli: 0 kusursuz
 const hop=(a,b,want=null)=>{const k=keyClash(a,b),t=dB(a,b),e=flowOf(b)-flowOf(a);
-  return k*1.1+(t===null?.5:Math.max(0,Math.abs(t)-2)*.14)+(want===null?Math.max(0,Math.abs(e)-1)*.7:Math.abs(e-want)*.6)};
+  return k*1.6+(t===null?.5:Math.max(0,Math.abs(t)-2)*.14)+(want===null?Math.max(0,Math.abs(e)-1)*.7:Math.abs(e-want)*.6)};
 function whyFits(a,b){
   const t=dB(a,b),e=flowOf(b)-flowOf(a),known=a.music_key&&b.music_key,ok=known&&!keyClash(a,b),K=s=>s.music_key.replace('~','');
   return[!known?'Key not known':ok?(guess(a,b)?'Keys should match':K(a)===K(b)?'Same key':'Keys match'):(guess(a,b)?'Keys may clash':'Keys clash'),
@@ -683,17 +685,21 @@ $('builder').addEventListener('click',e=>{
   draft.ids=q;before={ids:old,now:q.join()};$('smoSay').textContent=m?`${n} rough spots down to ${m}.`:'No rough spots left.';drawBuilder();
 });
 // ---- iki şarkı arasındaki geçiş: nasıl yapılır, nasıl duyulur, arada hangi şarkı köprü olur
-let hrOpen='',hrBusy='',hrPlay='',hrErr='',hrRun=0;const hrBuf={},hrMix={};
+let hrOpen='',hrBusy='',hrPlay='',hrErr='',hrWhy='',hrRun=0;const hrBuf={},hrMix={};
 const hrKey=(a,b)=>a.id+'|'+b.id,hrA=new Audio();hrA.preload='auto';
 const hrLast=s=>`<b>${esc(sTitle(s))}</b>`;
-// uzun: karışır; kısa: ton çakışır, melodiler üst üste gelmesin; kesme: hızlar uzak
-const hrKind=(a,b)=>{const t=dB(a,b);return t!==null&&Math.abs(t)>6?'cut':keyClash(a,b)===1?'short':'long'};
+// tonlar çakışıyorsa ikinci şarkıyı en az kaç yarım ton kaydırmak uydurur (DJ aletindeki Key Shift); yarım ton Camelot'ta 7 adımdır
+function hrShift(a,b){const m=/^(\d+)([AB])/.exec(b.music_key||'');if(!m||keyClash(a,b)!==1)return 0;
+  return[1,-1,2,-2].find(s=>!keyClash(a,{music_key:((+m[1]-1+7*s+24)%12+1)+m[2]}))||0}
+// uzun: karışır; ride: karışırken hız kayar; kısa: ton uydurulamaz, az üst üste gelsin; kesme: hızlar çok uzak
+const hrKind=(a,b)=>{const t=Math.abs(dB(a,b)||0);return t>12?'cut':t>6?'ride':keyClash(a,b)===1&&!hrShift(a,b)?'short':'long'};
 function hrSteps(a,b){
-  const k=hrKind(a,b),t=dB(a,b),A=hrLast(a),B=hrLast(b),set=t?`Set ${B} to ${Math.round(a.bpm)} BPM and bring it in`:`Bring in ${B}`;
-  const r=k==='long'?[`${set} with its bass turned down.`,'Let them run together for 16 beats, then swap the bass on one beat.',`Fade out ${A}.`]
-    :k==='short'?[`${guess(a,b)?'The keys may clash':'The keys clash'}, so keep the melodies apart.`,`${set} where it is mostly drums. Overlap for 8 beats, no more.`,`Swap the bass halfway and take ${A} out quickly.`]
-    :[`${Math.abs(t)} BPM apart is too far to blend. Cut instead.`,`Put an echo on the last beat of ${A}.`,`Start ${B} at its own speed on the next beat.`];
-  if(k==='long'&&(!a.music_key||!b.music_key))r.push('One key is unknown, so check the melodies by ear.');
+  const k=hrKind(a,b),t=dB(a,b),A=hrLast(a),B=hrLast(b),s=k==='cut'?0:hrShift(a,b),may=guess(a,b)?'may clash':'clash',set=t?`Set ${B} to ${Math.round(a.bpm)} BPM and bring it in`:`Bring in ${B}`;
+  const r=k==='cut'?[`${Math.abs(t)} BPM apart is too far to blend. Cut instead.`,`Put an echo on the last beat of ${A}.`,`Start ${B} at its own speed on the next beat.`]
+    :k==='short'?[`The keys ${may}, so keep the melodies apart.`,`${set} where it is mostly drums. Overlap for 16 beats, no more.`,`Swap the bass halfway and take ${A} out quickly.`]
+    :[`${set} with its bass turned down.`,k==='ride'?`While both play, move the tempo ${t>0?'up':'down'} to ${Math.round(b.bpm)} BPM. Swap the bass halfway.`:'Let them run together for 16 to 32 beats and swap the bass on one beat, halfway.',`Fade out ${A}.`];
+  if(s)r.unshift(`The keys ${may}. Set Key Shift to ${s>0?'+':'−'}${Math.abs(s)} on ${B}.`);
+  if(k!=='cut'&&(!a.music_key||!b.music_key))r.push('One key is unknown, so check the melodies by ear.');
   return r}
 // Crate'te köprü yoksa dışarıdaki ölçülmüş şarkılardan: iki yana da uyan
 function hrBridge(a,b){
@@ -702,7 +708,7 @@ function hrBridge(a,b){
 function hrPanel(a,b,has){
   const k=hrKey(a,b),s=!has&&hrBridge(a,b),on=hrPlay===k,busy=hrBusy===k;
   return`<div class="hr"><canvas class="hrc" data-k="${esc(k)}" role="img" aria-label="Sound of both tracks across the transition"></canvas>
-  <div class="hrb"><button type="button" class="ghost go" data-hp="${esc(k)}"${busy?' disabled':''}>${on?'Stop':busy?'Mixing…':'Play the transition'}</button><p role="status">${hrErr===k?'No preview found for one of these tracks.':''}</p></div>
+  <div class="hrb"><button type="button" class="ghost go" data-hp="${esc(k)}"${busy?' disabled':''}>${on?'Stop':busy?'Mixing…':'Play the transition'}</button><p role="status">${hrErr===k?hrWhy:hrMix[k]&&hrMix[k].weak?'The beat is hard to follow in these previews. Try this pair with the full tracks.':''}</p></div>
   <ol>${hrSteps(a,b).map(x=>`<li>${x}</li>`).join('')}</ol>${s?`<p class="hrx">In between, try <a href="${esc(outUrl(s))}" target="_blank" rel="noopener">${esc(s.title)}</a> by ${esc(s.artist)}.</p>`:''}
   <p class="hrn">Mixed from 30 second previews, so the part you hear may differ from the part you play.</p></div>`}
 // ---- ses
@@ -717,10 +723,10 @@ const hrWav=(o,sr)=>{const n=o[0].length,b=new ArrayBuffer(44+n*4),v=new DataVie
   w(0,'RIFF');v.setUint32(4,36+n*4,true);w(8,'WAVEfmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,2,true);v.setUint32(24,sr,true);v.setUint32(28,sr*4,true);v.setUint16(32,4,true);v.setUint16(34,16,true);w(36,'data');v.setUint32(40,n*4,true);
   const p=new Int16Array(b,44);for(let i=0;i<n;i++){p[2*i]=o[0][i]*32767;p[2*i+1]=o[1][i]*32767}return new Blob([b],{type:'audio/wav'})};
 async function hrMake(a,b){
-  const k=hrKey(a,b),kind=hrKind(a,b);if(hrMix[k]&&hrMix[k].kind===kind)return hrMix[k];
+  const k=hrKey(a,b),semi=hrShift(a,b),kind=hrKind(a,b);if(hrMix[k]&&hrMix[k].kind===kind&&hrMix[k].semi===semi)return hrMix[k];
   const [x,y]=await Promise.all([hrLoad(a),hrLoad(b)]);
-  const r=await new Promise((ok,no)=>{const w=new Worker('harman-ses.js?v=396bf097'),t=setTimeout(()=>{w.terminate();no(new Error('slow'))},40000),end=f=>e=>{clearTimeout(t);w.terminate();f(e.data||e)};w.onmessage=end(ok);w.onerror=end(no);w.postMessage({a:x,b:y,sr:44100,kind,na:+a.bpm||0,nb:+b.bpm||0})});
-  return hrMix[k]={kind,ea:r.ea,eb:r.eb,url:URL.createObjectURL(hrWav(r.out,44100))}}
+  const r=await new Promise((ok,no)=>{const w=new Worker('harman-ses.js?v=beb5f59b'),t=setTimeout(()=>{w.terminate();no(new Error('slow'))},40000),end=f=>e=>{clearTimeout(t);w.terminate();f(e.data||e)};w.onmessage=end(ok);w.onerror=end(no);w.postMessage({a:x,b:y,sr:44100,kind,na:+a.bpm||0,nb:+b.bpm||0,semi:kind==='cut'?0:semi})});
+  return hrMix[k]={kind,semi,weak:r.weak,ea:r.ea,eb:r.eb,url:URL.createObjectURL(hrWav(r.out,44100))}}
 function hrStop(){hrRun++;hrA.pause();hrPlay=hrBusy=''}
 async function hrGo(k){
   const [a,b]=k.split('|').map(byId);if(!a||!b)return;
@@ -729,7 +735,7 @@ async function hrGo(k){
   // iPhone sesi yalnız dokunuşun içinde açar: önce sessiz bir kayıt başlatılır, hazır olunca aynı oynatıcı kullanılır
   if(!hrMix[k]){hrA.src=URL.createObjectURL(hrWav([new Float32Array(400),new Float32Array(400)],44100));hrA.play().catch(()=>{});hrBusy=k;hrDraw()}
   try{const m=await hrMake(a,b);if(run!==hrRun)return;hrBusy='';hrA.src=m.url;hrPlay=k;hrDraw();await hrA.play()}
-  catch(e){if(run!==hrRun)return;hrBusy='';if(hrPlay===k)hrPlay='';else hrErr=k;hrDraw()}}
+  catch(e){if(run!==hrRun)return;hrBusy='';if(hrPlay===k)hrPlay='';else{hrErr=k;hrWhy=/yok|kısa/.test(e.message)?'No preview found for one of these tracks.':'That did not work. Try again.'}hrDraw()}}
 hrA.addEventListener('ended',()=>{if(hrPlay){hrPlay='';hrDraw()}});
 // sıra değişti ya da kurucu kapandıysa görünmeyen bir geçiş çalmaya devam etmesin
 function hrCheck(){const has=k=>draft&&draft.ids.some((id,i)=>i&&draft.ids[i-1]+'|'+id===k);if((hrPlay||hrBusy)&&!has(hrPlay||hrBusy))hrStop();if(hrOpen&&!has(hrOpen))hrOpen='';hrPaint()}
@@ -748,7 +754,7 @@ $('sPicked').addEventListener('click',e=>{const o=e.target.closest('[data-ho]'),
   else if(o){const k=o.dataset.ho;hrStop();hrErr='';hrOpen=hrOpen===k?'':k;drawBuilder();[...$('sPicked').querySelectorAll('[data-ho]')].find(x=>x.dataset.ho===k)?.focus({preventScroll:true})}});
 // ---- haftanın teması
 let theme='';
-function drawTheme(){$('theme').hidden=!theme;$('themeT').textContent=theme;$('themeForm').hidden=!isAdmin;if(isAdmin&&document.activeElement!==$('themeIn'))$('themeIn').value=theme}
+function drawTheme(){$('themeT').textContent=theme;$('themeForm').hidden=!isAdmin;if(isAdmin&&document.activeElement!==$('themeIn'))$('themeIn').value=theme}
 async function loadTheme(){try{theme=String(await rpc('enerji_theme',{})||'').slice(0,40)}catch{}drawTheme()}
 $('themeForm').addEventListener('submit',async e=>{e.preventDefault();const t=$('themeIn').value.trim().slice(0,40);
   try{await rpc('enerji_set_theme',{p_admin:admin,p_theme:t});theme=t;$('themeMsg').textContent=t?'Saved.':'Removed.';drawTheme()}catch{$('themeMsg').textContent='Couldn\'t save.'}});
