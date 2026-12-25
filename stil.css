@@ -321,6 +321,17 @@ body.cine #pframe{visibility:visible;position:fixed;z-index:60;inset:0;margin:au
 .lk.mk{color:var(--ink);font-weight:700}
 body.vset #fr{display:none}
 @media(max-width:359px){.lt{gap:0 9px}.lt .lk,#sort{font-size:13px}}
+/* rekordbox'a aktarma ve hazır setler */
+#rkSet{margin:0 0 24px;padding:32px 20px 32px 48px}#rkPl:not(:empty){padding:0 0 32px 68px}
+:is(#rkSet,#rkPl) h3{margin:0;padding-top:32px;font:600 15px/32px var(--type)}.paper .rkp{margin:0;color:var(--mute);font:400 14px/32px var(--type)}.rkr{margin:0;font-weight:600}.rkr:empty{display:none}
+:is(#rkSet,#rkPl) ol{margin:0;padding-left:26px;list-style:decimal}:is(#rkSet,#rkPl,#plo #rkPl) ol li{display:list-item;margin:0;padding:0;font:400 14px/32px var(--type)}
+:is(#rkSet,#rkPl) li .ghost{min-height:44px;margin:0 6px;vertical-align:middle;position:relative;cursor:pointer}.paper :is(ol li) .ghost.go{background:#000;border-color:#000;color:#fff}#rkL:focus-within{outline:2px solid #000;outline-offset:3px}
+.rkm{list-style:none;margin:0;padding:0}.paper .rkm li{display:block;font:400 14px/32px var(--type);color:var(--mute);overflow-wrap:anywhere}.rkm b{color:var(--ink);font-weight:600}.rkm .no{text-decoration:none}.rkm .no b{font-weight:400}
+#plo li.ks{display:block;padding-left:68px;font:500 13px/32px var(--type);color:var(--mute)}
+#plo>ol>li:not(.ks){grid-template-columns:42px minmax(0,1fr) auto}
+@media(max-width:560px){#rkSet{padding-right:14px}}
+.paper #rkL{display:inline-flex;width:auto;margin:0 6px;padding:0 14px;color:var(--ink);font:600 14px var(--ui)}
+#plo .rkm li{display:block;margin:0;padding:0}
 
 /* telefon */
 #tabs,#lback{display:none}

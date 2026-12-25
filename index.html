@@ -17,7 +17,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="stil.css?v=9cd1d202">
+<link rel="stylesheet" href="stil.css?v=e53efcb3">
 </head>
 <body>
 <aside id="side" class="paper" aria-label="Sets">
@@ -72,6 +72,7 @@
 </section>
 <section class="sets">
 <div id="setHead" class="bar" hidden></div>
+<div id="rkSet" class="paper" hidden></div>
 <div id="builder" class="builder paper" hidden>
 <h2 id="sHead">Build a set</h2><div class="g2"><div class="f"><label for="sName">Set name</label><input id="sName" type="text" maxlength="60"></div><div class="f" id="byF"><label for="sBy">Made by</label><input id="sBy" type="text" maxlength="30" autocomplete="given-name"></div></div>
 <div id="kur" hidden><p class="vq" id="kForL">What's it for?</p><div class="chips" id="kFor" role="group" aria-labelledby="kForL"></div>
@@ -96,8 +97,8 @@
 <div class="chips" id="chips"></div>
 <ol id="list"></ol>
 <p class="note">1 star is mellow, 5 stars is peak. You can re-rate or remove your own tracks any time.</p>
-<section id="pls" aria-labelledby="plsT"><div class="bar"><b id="plsT">Playlists</b><button class="ghost" id="plsAll" type="button">All tracks</button></div>
-<p class="fsub">One for each part of the night.</p>
+<section id="pls" aria-labelledby="plsT"><div class="bar"><b id="plsT">Ready sets</b><button class="ghost" id="plsAll" type="button">All tracks</button></div>
+<p class="fsub">Eight tracks each, ordered by key and BPM. Ready to mix.</p>
 <ul id="plc"></ul>
 <div id="plo" class="paper" hidden></div></section>
 <section id="fresh" aria-labelledby="freshT"><div class="bar"><b id="freshT">Fresh sets</b><button class="ghost" id="freshAll" type="button">All tracks</button></div>
@@ -109,10 +110,10 @@
 
 </main>
 </div>
-<nav id="tabs" aria-label="Sections"><button type="button" data-tab="pod"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="2.5" width="12" height="19" rx="2.5"/><path d="M9 6h6v4H9z"/><circle cx="12" cy="15.8" r="2.6"/></svg>Player</button><button type="button" data-tab="list"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg>Mersin</button><button type="button" data-tab="add"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v16M4 12h16"/></svg>Drop</button><button type="button" data-tab="pls"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7"/><rect x="13.5" y="3.5" width="7" height="7"/><rect x="3.5" y="13.5" width="7" height="7"/><rect x="13.5" y="13.5" width="7" height="7"/></svg>Playlists</button><button type="button" data-tab="fresh"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.4"/></svg>Fresh sets</button></nav>
+<nav id="tabs" aria-label="Sections"><button type="button" data-tab="pod"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="2.5" width="12" height="19" rx="2.5"/><path d="M9 6h6v4H9z"/><circle cx="12" cy="15.8" r="2.6"/></svg>Player</button><button type="button" data-tab="list"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg>Mersin</button><button type="button" data-tab="add"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v16M4 12h16"/></svg>Drop</button><button type="button" data-tab="pls"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7"/><rect x="13.5" y="3.5" width="7" height="7"/><rect x="3.5" y="13.5" width="7" height="7"/><rect x="13.5" y="13.5" width="7" height="7"/></svg>Ready sets</button><button type="button" data-tab="fresh"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.4"/></svg>Fresh sets</button></nav>
 <button id="cineX" type="button" hidden>Close</button>
-<script src="hata.js?v=2f82bffe" data-v="c2b16526"></script>
+<script src="hata.js?v=2f82bffe" data-v="28789e96"></script>
 <script src="tunel.js?v=7915c0d8"></script>
-<script src="app.js?v=c2b16526"></script>
+<script src="app.js?v=28789e96"></script>
 </body>
 </html>

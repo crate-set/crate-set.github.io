@@ -245,8 +245,8 @@ function drawSets(){
   $('sets').innerHTML=item('','Mersin',nT(songs.length))+djsets.map(d=>item(d.id,d.name,nT(nSongs(d))+' · '+(d.mine?'your set':d.by_name||'Someone'))).join('')+(djsets.length?'':'<p class="shint">No sets yet. Build the first one.</p>');
   const d=curSet&&!draft&&djsets.find(x=>x.id===curSet);
   $('setHead').hidden=!d;
-  if(d&&$('setHead').dataset.k!==d.id+d.name+nSongs(d)+isAdmin){$('setHead').dataset.k=d.id+d.name+nSongs(d)+isAdmin;$('setHead').innerHTML=`<div class="stl"><b>${esc(d.name)}</b><small>${nT(nSongs(d))} · ${esc(d.by_name||'Someone')}</small></div><div class="tools"><button class="ghost go" type="button" data-a="play">Play set</button><button class="ghost" type="button" data-a="copy">Copy list</button>${d.mine||isAdmin?`<button class="ghost" type="button" data-a="edit">Edit</button><button class="del" type="button" data-a="del">Delete</button>`:''}</div>`}
-  if(!d)$('setHead').dataset.k='';
+  if(d&&$('setHead').dataset.k!==d.id+d.name+nSongs(d)+isAdmin){$('setHead').dataset.k=d.id+d.name+nSongs(d)+isAdmin;$('setHead').innerHTML=`<div class="stl"><b>${esc(d.name)}</b><small>${nT(nSongs(d))} · ${esc(d.by_name||'Someone')}</small></div><div class="tools"><button class="ghost go" type="button" data-a="play">Play set</button><button class="ghost" type="button" data-a="copy">Copy list</button><button class="ghost" type="button" data-rk>To rekordbox</button>${d.mine||isAdmin?`<button class="ghost" type="button" data-a="edit">Edit</button><button class="del" type="button" data-a="del">Delete</button>`:''}</div>`}
+  if(!d)$('setHead').dataset.k='';rkDraw();
   drawPod();
   document.body.classList.toggle('vset',!!d);document.body.classList.toggle('vbuild',!!draft);
 }
@@ -275,7 +275,7 @@ $('sSave').addEventListener('click',async()=>{
   if(!name){$('sMsg').textContent='Give your set a name.';$('sName').focus();return}
   if(!draft.ids.length){$('sMsg').textContent='Add at least one track.';return}
   $('sSave').disabled=true;$('sMsg').textContent='Saving…';
-  try{const sid=await rpc('enerji_save_set',{p_token:token,p_id:draft.id,p_name:name,p_ids:draft.ids,p_by:store.get('enerji.name'),p_admin:isAdmin?admin:''});await loadSets();curSet=sid;const yeni=!draft.id;closeDraft();if(yeni)flowSaved(sid)}
+  try{const sid=await rpc('enerji_save_set',{p_token:token,p_id:draft.id,p_name:name,p_ids:draft.ids,p_by:store.get('enerji.name'),p_admin:isAdmin?admin:''});await loadSets();curSet=sid;const yeni=!draft.id;closeDraft();rkOpen='set:'+sid;rkDraw();if(yeni)flowSaved(sid)}
   catch{$('sMsg').textContent='Couldn\'t save. Try again.'}
   $('sSave').disabled=false;
 });
@@ -421,7 +421,7 @@ const MENUS={
     ...(cur?[{t:'Now playing',go:()=>podGo('now')}]:[]),
     {t:'Mersin',r:songs.length||'',go:()=>podGo('songs')},
     {t:'Sets',r:djsets.length||'',go:()=>podGo('sets')},
-    {t:'Playlists',r:PLAYLISTS.length,go:()=>podGo('pls')},
+    {t:'Ready sets',r:PLAYLISTS.length,go:()=>podGo('pls')},
     {t:'Fresh sets',r:MIXES.length,go:()=>podGo('mixes')},
     {t:'Shuffle',go(){const q=songs.filter(s=>embedOf(s.url));for(let i=q.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[q[i],q[j]]=[q[j],q[i]]}if(q[0]){queue=q.map(x=>x.id);play(q[0].id)}}},
     {t:'Drop your track',go(){if(draft)closeDraft();if(curSet){curSet=null;drawSets();render()}goTo('add');setTimeout(()=>$('url').focus({preventScroll:true}),calm?0:450)}},
@@ -751,6 +751,58 @@ new ResizeObserver(()=>hrPaint()).observe($('sPicked'));
 $('sPicked').addEventListener('click',e=>{const o=e.target.closest('[data-ho]'),p=e.target.closest('[data-hp]');
   if(p)hrGo(p.dataset.hp);
   else if(o){const k=o.dataset.ho;hrStop();hrErr='';hrOpen=hrOpen===k?'':k;drawBuilder();[...$('sPicked').querySelectorAll('[data-ho]')].find(x=>x.dataset.ho===k)?.focus({preventScroll:true})}});
+// ---- seti rekordbox'a aktarma: Spotify üzerinden (şarkı linkleri) ya da kişinin kendi dosyalarıyla (rekordbox xml).
+// rekordbox arşivi yalnız bu tarayıcıda okunur, hiçbir yere gönderilmez.
+let rkOpen='',rkLib=null,rkSay='',rkErr='';
+function rkSetNow(){
+  const [k,id]=[rkOpen.slice(0,rkOpen.indexOf(':')),rkOpen.slice(rkOpen.indexOf(':')+1)];
+  if(k==='pl'){const p=PLAYLISTS.find(x=>x.id===id);return p&&{k,name:p.name,t:p.t.map(plSong)}}
+  const d=djsets.find(x=>x.id===id);return d&&{k,name:d.name,t:d.song_ids.map(byId).filter(Boolean).map(s=>({title:sTitle(s),artist:'',bpm:s.bpm,url:s.url}))}}
+const rkSp=t=>(/^https:\/\/open\.spotify\.com\/(?:intl-\w+\/)?track\/(\w{22})/.exec(t.url)||[])[1];
+const rkBpm=(a,b)=>!a||!b||[1,2,.5].some(k=>Math.abs(b*k-a)<=1.5);
+// set şarkısının arşivdeki dosyası: ad uyar, BPM tutar; sanatçı biliniyorsa o da tutar. Birden çoksa adı en yakın olan
+function rkFind(s){
+  const w=words(s.title),who=words(s.artist||'').split(' ').filter(x=>x.length>2);let best=null,bd=1e9;
+  for(const x of rkLib){if(!rkBpm(s.bpm,x.bpm)||!sameSong(s.title,x.title)&&!sameSong(s.title,x.artist+' - '+x.title))continue;
+    if(who.length&&x.artist){const a=' '+words(x.artist+' '+x.title)+' ';if(!who.some(v=>a.includes(' '+v+' ')))continue}
+    const d=Math.abs(words(x.title).length-w.length)+(s.title.toLowerCase()===x.title.toLowerCase()?-1:0);if(d<bd){bd=d;best=x}}
+  return best}
+function rkRead(txt){
+  const d=new DOMParser().parseFromString(txt,'text/xml');if(d.querySelector('parsererror')||!d.querySelector('DJ_PLAYLISTS'))return null;
+  return[...d.querySelectorAll('COLLECTION > TRACK')].filter(e=>/^file:/.test(e.getAttribute('Location')||'')).map(e=>({e,title:e.getAttribute('Name')||'',artist:e.getAttribute('Artist')||'',bpm:+e.getAttribute('AverageBpm')||0}))}
+// şarkı satırı olduğu gibi taşınır: ızgara ve cue noktaları kaybolmaz
+function rkXml(name,found){
+  const d=document.implementation.createDocument(null,'DJ_PLAYLISTS'),R=d.documentElement,el=(p,n,a)=>{const e=d.createElement(n);for(const k in a)e.setAttribute(k,a[k]);p.append(e);return e};
+  R.setAttribute('Version','1.0.0');el(R,'PRODUCT',{Name:'Crate',Version:'1.0',Company:'Crate'});
+  const u=[...new Set(found)],C=el(R,'COLLECTION',{Entries:u.length});for(const x of u)C.append(d.importNode(x.e,true));
+  const n=el(el(el(R,'PLAYLISTS',{}),'NODE',{Type:0,Name:'ROOT',Count:1}),'NODE',{Name:name,Type:1,KeyType:0,Entries:found.length});
+  for(const x of found)el(n,'TRACK',{Key:x.e.getAttribute('TrackID')});
+  return'<?xml version="1.0" encoding="UTF-8"?>\n'+new XMLSerializer().serializeToString(d)}
+function rkPanel(s){
+  const sp=s.t.filter(rkSp).length,F=rkLib&&s.t.map(rkFind),n=F?F.filter(Boolean).length:0;
+  return`<h2>To rekordbox</h2><p class="rkp">Do this on your computer.</p>
+  <h3>With Spotify</h3><p class="rkp">You need Spotify Premium. No files to download.</p>
+  <ol><li>Copy the tracks. <button type="button" class="ghost go" data-rc="sp"${sp?'':' disabled'}>Copy ${nT(sp)}</button>${sp<s.t.length?` ${s.t.length-sp} not on Spotify.`:''}</li><li>In the Spotify app, open a new playlist and paste.</li><li>In rekordbox, open Spotify. Your playlist is there.</li></ol>
+  <h3>With your own files</h3><p class="rkp">Your cues and beat grids stay as they are. Your library never leaves this computer.</p>
+  <ol><li>In rekordbox, choose File, then Export Collection in xml format.</li><li>Pick that file here. <label class="ghost" id="rkL">Choose file<input type="file" id="rkF" accept=".xml,text/xml" class="vh"></label></li>
+  ${F?`</ol><p class="rkr" role="status">${n} of ${nT(s.t.length)} found in your library.</p><ul class="rkm">${s.t.map((t,i)=>`<li${F[i]?'':' class="no"'}><b>${esc(t.title)}</b> ${F[i]?esc((F[i].artist?F[i].artist+' – ':'')+F[i].title):'Not in your library'}</li>`).join('')}</ul><ol start="3"><li>${n?`Save the set. <button type="button" class="ghost go" data-rc="xml">Download set</button>`:'Add the tracks to rekordbox, then export again.'}</li>`:''}${F&&!n?'':`<li>In rekordbox, open Preferences, Advanced, Database and pick the downloaded file under rekordbox xml.</li><li>In the tree on the left, open rekordbox xml, right-click the set and import the playlist.</li>`}</ol>
+  <p class="rkr" id="rkSay" role="status">${esc(rkErr||rkSay)}</p>`}
+function rkDraw(){
+  const s=rkOpen&&rkSetNow(),a=$('rkSet'),b=$('rkPl'),onS=!!s&&s.k==='set'&&!draft&&rkOpen==='set:'+curSet,onP=!!s&&s.k==='pl'&&!!b&&rkOpen==='pl:'+plOpen;
+  a.hidden=!onS;const put=(e,h)=>{if(e._h!==h){e._h=h;e.innerHTML=h}};put(a,onS?rkPanel(s):'');if(b)put(b,onP?rkPanel(s):'');
+  $('setHead').querySelector('[data-rk]')?.setAttribute('aria-expanded',onS)}
+const rkKey=e=>e.target.closest('#setHead')?'set:'+curSet:'pl:'+plOpen;
+document.addEventListener('click',async e=>{
+  const o=e.target.closest('[data-rk]'),c=e.target.closest('[data-rc]');
+  if(o){const k=rkKey(e);rkOpen=rkOpen===k?'':k;rkSay=rkErr='';rkDraw();if(o.isConnected)o.setAttribute('aria-expanded',!!rkOpen);return}
+  if(!c)return;const s=rkSetNow();if(!s)return;
+  if(c.dataset.rc==='sp'){const l=s.t.map(rkSp).filter(Boolean).map(i=>'https://open.spotify.com/track/'+i);
+    try{await navigator.clipboard.writeText(l.join('\n'));c.textContent='Copied'}catch{c.textContent='Couldn\'t copy'}setTimeout(()=>{if(c.isConnected)c.textContent='Copy '+nT(l.length)},2500);return}
+  const f=s.t.map(rkFind).filter(Boolean),u=URL.createObjectURL(new Blob([rkXml(s.name,f)],{type:'text/xml'})),a=document.createElement('a');
+  a.href=u;a.download='crate-'+(words(s.name).replace(/ /g,'-')||'set')+'.xml';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),30000)});
+document.addEventListener('change',async e=>{if(e.target.id!=='rkF')return;const f=e.target.files[0];if(!f)return;rkErr='';
+  let l=null;try{l=rkRead(await f.text())}catch{}
+  if(!l)rkErr='That file is not a rekordbox xml export.';else if(!l.length)rkErr='No tracks with files in that export.';else rkLib=l;rkDraw()});
 // ---- haftanın teması
 let theme='';
 function drawTheme(){$('themeT').textContent=theme;$('themeForm').hidden=!isAdmin;if(isAdmin&&document.activeElement!==$('themeIn'))$('themeIn').value=theme}
@@ -985,7 +1037,7 @@ function runSlide(s){
   }
 }
 
-const PLAYLISTS=[{"id":"warm","name":"Warm-up","sub":"Low and unhurried, for the first hour.","sp":"https://open.spotify.com/playlist/4MyNraBKhpT566DidqYO67","t":[[115,"Camel Power Club","Oboe","3IRON3rRIf2WJwejIbaehd"],[117,"Kazy Lambist","On You","6EZWwoSA0gaOM2Y9SVm6Gu"],[119,"Eden Shalev","Papi (Bhabi)","2jxJzUWxqX2fnQTD9lmi2x"],[120,"Rampa, chuala, Keinemusik","Les Gout","0ko0sZ5hNieT3LRq2lOGl3"],[120,"Nico Morano, Mewhy","Juno Love","3FLkS2oPHsvaQUBRCU7pFc"],[120,"Samm, Ajna","Does It Matter (Ajna Remix)","6yD4nL8def39R3QplxYGo5"],[121,"Marten Lou","Your Body","1NKjc6bRHutPoaVtYclFC3"],[122,"Tripolism, Mahmut Orhan","Move On","2hRd8sG0Qx15VNx4Jk8E7u"],[123,"Xinobi, Vaarwell, Rampa","Far Away Place (Rampa Remix)","4SpESjSScmJyuMamD9MKOL"],[123,"Megablast, atsou, Eribertho Cruz","Vamos (Atsou Remix)","1hVMdEq9gNfGNKFAevCRL0"]]},{"id":"sunset","name":"Sunset","sub":"Melodic and warm, while there is still light.","sp":"https://open.spotify.com/playlist/7468NXwprkWtffNo8yfkZl","t":[[120,"RÜFÜS DU SOL","Until the Sun Needs to Rise","1VJgMkxFY3JSgiUWZNeycd"],[120,"Adam Port, Stryv, Keinemusik, Orso, Malachiii","Move","1BJJbSX6muJVF2AK7uH1x4"],[120,"Monolink","Sirens","2Nsz5vf1G6jxQs9JdKkTaT"],[120,"&ME, Black Coffee, Keinemusik","The Rapture Pt.III","200DiJQhDi69nkGXOrrJgn"],[121,"Naomi Sharon, Marten Lou","Another Life (Marten Lou Remix)","5EtqS2ue330CHHO1b9AHYS"],[122,"Caiiro, AWEN, Adam Port","Your Voice (Adam Port Remix)","1Rv6Lfdcny3Avjmpm4W4YM"],[122,"Jan Blomqvist, Ben Böhmer","The Space In Between (Ben Böhmer Remix)","6QcU4iwfLjjsrW7zsqyc1D"],[122,"Moderat, Rampa, &ME","More Love (Rampa &ME Remix)","70ofkwt6aIb4bPQ51OQMQO"],[123,"Adriatique, WhoMadeWho","Miracle","0aVrpFRLlrd5zVyPXWP3mS"],[123,"Tinlicker, Helsloot","Because You Move Me","05GvwwTLLID738BbKN1ze0"]]},{"id":"peak","name":"Peak time","sub":"House and tech house with the lights off.","sp":"https://open.spotify.com/playlist/2IgwIr4ROM1FOf2XLoD5YR","t":[[127,"Prospa, RAHH","This Rhythm","4NtQwxR7o3ixPVKLyOTS66"],[127,"Biscits, Camden Cox","365","5roFM0I1K6um2yIYL6kGq2"],[128,"Michael Bibi, KinAhau, Audio Bullys","Different Side","76Lq3l4TEzt2javAjXezAr"],[128,"PAWSA","TOO COOL TO BE CARELESS","6KqM3xmPIDonsTjCSGrrr5"],[128,"James Hype","Lose Control","3DLWVhaowApIGw1JnJj6GS"],[128,"Mau P","Your Mind Is Dirty","7B69sTCwpJdVtoe6WwMc5q"],[130,"Kolter","Trapped","7LhaYxesZoZQ8b9WJGuLDx"],[130,"KETTAMA, Prospa","I Believe","6oezzvqFntOUamuBZPixLx"],[134,"Odd Mob, OMNOM","Losing Control","4LwxeWSBu0LQtEyGLb6FVP"],[134,"Dom Dolla","girl$","46N3FCKFABRjNoNBVq4osr"]]},{"id":"after","name":"After hours","sub":"Darker and longer, for whoever stays.","sp":"https://open.spotify.com/playlist/6zQRGIoFmiqvj0s3yyXGCg","t":[[120,"Adriatique, Marino Canal, Delhia De France","Home","6jYXP1jrYIHkEYglFgeL2Q"],[120,"Monolink, Innellea","Under Dark (Innellea Remix)","5nHc8CmiPllMzHbJhhx3KS"],[122,"RÜFÜS DU SOL","Innerbloom","6CGMZijOAZvTXG21T8t6R0"],[124,"Monolink, ARTBAT","Return to Oz (ARTBAT Remix)","0gwNGHcBRYtF7mvgUczVo1"],[124,"Kosheen, Tinlicker","Hide U (Tinlicker Remix)","5r43Rwy2cBKF6HQYIS41Bw"],[125,"ARTBAT, WhoMadeWho","Closer","1rGnpPG0QHfqjDgM8cIf4A"],[125,"RÜFÜS DU SOL, Anyma","Alive (Anyma Remix)","51a3PbfoqGIQsqZXKd2YWf"],[126,"Jimi Jules, Anyma, Cassian","My City's On Fire (Anyma & Cassian Remix)","30sR2mBD6VIUk1w93XDMOL"],[127,"Emmit Fenn, Rebūke","The Chase (Rebūke Remix)","2cwfGkfp1XWdfCuPcMjWnK"],[129,"Loofy, Anyma, Layton Giordani","Last Night (Anyma x Layton Giordani Remix)","22hOKPKTAegLoLJKM33K4a"]]}];
+const PLAYLISTS=[{"id":"warm","name":"Warm-up","sub":"Low and unhurried, for the first hour.","sp":"https://open.spotify.com/playlist/4MyNraBKhpT566DidqYO67","t":[[115,"Camel Power Club","Oboe","3IRON3rRIf2WJwejIbaehd","9A~"],[120,"Nico Morano, Mewhy","Juno Love","3FLkS2oPHsvaQUBRCU7pFc","9A"],[120,"Samm, Ajna","Does It Matter (Ajna Remix)","6yD4nL8def39R3QplxYGo5","4B~"],[120,"Rampa, chuala, Keinemusik","Les Gout","0ko0sZ5hNieT3LRq2lOGl3","4A~"],[119,"Eden Shalev","Papi (Bhabi)","2jxJzUWxqX2fnQTD9lmi2x","5A~"],[117,"Kazy Lambist","On You","6EZWwoSA0gaOM2Y9SVm6Gu","2A~"],[122,"Tripolism, Mahmut Orhan","Move On","2hRd8sG0Qx15VNx4Jk8E7u","3A~"],[123,"Xinobi, Vaarwell, Rampa","Far Away Place (Rampa Remix)","4SpESjSScmJyuMamD9MKOL","11A~"]]},{"id":"sunset","name":"Sunset","sub":"Melodic and warm, while there is still light.","sp":"https://open.spotify.com/playlist/7468NXwprkWtffNo8yfkZl","t":[[120,"&ME, Black Coffee, Keinemusik","The Rapture Pt.III","200DiJQhDi69nkGXOrrJgn","9A"],[120,"Monolink","Sirens","2Nsz5vf1G6jxQs9JdKkTaT","9A"],[121,"Naomi Sharon, Marten Lou","Another Life (Marten Lou Remix)","5EtqS2ue330CHHO1b9AHYS","10A"],[122,"Moderat, Rampa, &ME","More Love (Rampa &ME Remix)","70ofkwt6aIb4bPQ51OQMQO","9A"],[122,"Caiiro, AWEN, Adam Port","Your Voice (Adam Port Remix)","1Rv6Lfdcny3Avjmpm4W4YM","12B~"],[120,"Adam Port, Stryv, Keinemusik, Orso, Malachiii","Move","1BJJbSX6muJVF2AK7uH1x4","1A"],[120,"RÜFÜS DU SOL","Until the Sun Needs to Rise","1VJgMkxFY3JSgiUWZNeycd","6A~"],[123,"Tinlicker, Helsloot","Because You Move Me","05GvwwTLLID738BbKN1ze0","7A~"]]},{"id":"peak","name":"Peak time","sub":"House and tech house with the lights off.","sp":"https://open.spotify.com/playlist/2IgwIr4ROM1FOf2XLoD5YR","t":[[127,"Biscits, Camden Cox","365","5roFM0I1K6um2yIYL6kGq2","10A~"],[128,"PAWSA","TOO COOL TO BE CARELESS","6KqM3xmPIDonsTjCSGrrr5","11A~"],[128,"James Hype","Lose Control","3DLWVhaowApIGw1JnJj6GS","11B~"],[128,"Mau P","Your Mind Is Dirty","7B69sTCwpJdVtoe6WwMc5q","4B~"],[130,"KETTAMA, Prospa","I Believe","6oezzvqFntOUamuBZPixLx","4A~"],[127,"Prospa, RAHH","This Rhythm","4NtQwxR7o3ixPVKLyOTS66","3A"],[130,"Kolter","Trapped","7LhaYxesZoZQ8b9WJGuLDx",""],[134,"Odd Mob, OMNOM","Losing Control","4LwxeWSBu0LQtEyGLb6FVP","10A~"]]},{"id":"after","name":"After hours","sub":"Darker and longer, for whoever stays.","sp":"https://open.spotify.com/playlist/6zQRGIoFmiqvj0s3yyXGCg","t":[[120,"Monolink, Innellea","Under Dark (Innellea Remix)","5nHc8CmiPllMzHbJhhx3KS","12B~"],[120,"Adriatique, Marino Canal, Delhia De France","Home","6jYXP1jrYIHkEYglFgeL2Q","7A"],[122,"RÜFÜS DU SOL","Innerbloom","6CGMZijOAZvTXG21T8t6R0","6A~"],[124,"Kosheen, Tinlicker","Hide U (Tinlicker Remix)","5r43Rwy2cBKF6HQYIS41Bw","5A"],[127,"Emmit Fenn, Rebūke","The Chase (Rebūke Remix)","2cwfGkfp1XWdfCuPcMjWnK","6A~"],[125,"RÜFÜS DU SOL, Anyma","Alive (Anyma Remix)","51a3PbfoqGIQsqZXKd2YWf","2A"],[125,"ARTBAT, WhoMadeWho","Closer","1rGnpPG0QHfqjDgM8cIf4A","3A"],[126,"Jimi Jules, Anyma, Cassian","My City's On Fire (Anyma & Cassian Remix)","30sR2mBD6VIUk1w93XDMOL","1B~"]]}];
 // ---- playlistler: aynı disk gecenin dört anında (doğar, batar, tepede, tutulur)
 const plById=id=>PLAYLISTS.find(p=>p.id===id);
 const plNow=()=>{const m=/^pl:(\w+):(\d+)$/.exec(cur||'');return m&&{p:plById(m[1]),i:+m[2]}};
@@ -997,17 +1049,20 @@ const COVER={
 };
 const coverSvg=p=>`<svg viewBox="0 0 300 300" aria-hidden="true">${COVER[p.id]()}<text x="20" y="43" fill="${p.id==='warm'||p.id==='after'?'#f4f4f5':'#0b0b0c'}">${esc(p.name)}</text></svg>`;
 let plOpen='';
+// iki komşunun key'i çakışıyorsa ikinci şarkıya Key Shift önerisi
+const plSong=t=>({title:t[2],artist:t[1],bpm:t[0],music_key:t[4],url:'https://open.spotify.com/track/'+t[3]});
+const plShift=(a,b)=>{const n=a?hrShift(plSong(a),plSong(b)):0;return n?`<li class="ks">Key Shift ${n>0?'+':'−'}${Math.abs(n)} on the next one</li>`:''};
 // Spotify düğmesi yalnızca liste herkese açıksa görünür: gizli listede Spotify adres bilgisi vermez
 const plPub={};
 async function plCheck(p){if(!p||!p.sp||plPub[p.id])return;try{plPub[p.id]=(await fetch('https://open.spotify.com/oembed?url='+encodeURIComponent(p.sp))).ok}catch{}
   const a=$('plo').querySelector('.ploh a');if(a&&plOpen===p.id)a.hidden=!plPub[p.id]}
 function drawPl_(){
   const n=plNow();
-  $('plc').innerHTML=PLAYLISTS.map(p=>`<li><button type="button" class="cov" data-pl="${p.id}" aria-expanded="${plOpen===p.id}" aria-controls="plo" aria-label="${esc(p.name)}, ${p.t.length} tracks">${coverSvg(p)}</button><p>${p.t.length} tracks <span>${p.t[0][0]}–${p.t[p.t.length-1][0]} BPM</span></p></li>`).join('');
+  $('plc').innerHTML=PLAYLISTS.map(p=>`<li><button type="button" class="cov" data-pl="${p.id}" aria-expanded="${plOpen===p.id}" aria-controls="plo" aria-label="${esc(p.name)}, ${p.t.length} tracks">${coverSvg(p)}</button><p>${p.t.length} tracks <span>${Math.min(...p.t.map(t=>t[0]))}–${Math.max(...p.t.map(t=>t[0]))} BPM</span></p></li>`).join('');
   const p=plById(plOpen);$('plo').hidden=!p;
-  $('plo').innerHTML=p?`<div class="ploh"><div><h2>${esc(p.name)}</h2><p>${esc(p.sub)}</p></div><button type="button" class="ghost go" data-pp="${p.id}"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z"/></svg>Play</button>${p.sp?`<a class="ghost"${plPub[p.id]?'':' hidden'} href="${esc(p.sp)}" target="_blank" rel="noopener">Open in Spotify</a>`:''}</div>
-    <ol>${p.t.map((t,i)=>`<li data-i="${i}"><span class="ct">${i+1}</span><button type="button" class="cn" data-pi="${i}"><b>${esc(t[2])}</b> ${esc(t[1])}</button><span class="bp">${t[0]}</span></li>`).join('')}</ol>`:'';
-  markPl();plCheck(p);
+  $('plo').innerHTML=p?`<div class="ploh"><div><h2>${esc(p.name)}</h2><p>${esc(p.sub)}</p></div><button type="button" class="ghost go" data-pp="${p.id}"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z"/></svg>Play</button>${p.sp?`<a class="ghost"${plPub[p.id]?'':' hidden'} href="${esc(p.sp)}" target="_blank" rel="noopener">Open in Spotify</a>`:''}<button type="button" class="ghost" data-rk aria-expanded="${rkOpen==='pl:'+p.id}">To rekordbox</button></div><div id="rkPl"></div>
+    <ol>${p.t.map((t,i)=>`${plShift(p.t[i-1],t)}<li data-i="${i}"><span class="ct">${i+1}</span><button type="button" class="cn" data-pi="${i}"><b>${esc(t[2])}</b> ${esc(t[1])}</button><span class="bp">${t[0]}${t[4]?' · '+esc((/~/.test(t[4])?'~':'')+t[4].replace('~','')):''}</span></li>`).join('')}</ol>`:'';
+  markPl();plCheck(p);rkDraw();
 }
 function markPl(){const n=plNow();
   for(const l of $('plo').querySelectorAll('ol li'))l.classList.toggle('on',!!n&&n.p.id===plOpen&&+l.dataset.i===n.i);
@@ -1025,11 +1080,11 @@ function playPl(id,i=0){
 $('plc').addEventListener('click',e=>{const b=e.target.closest('[data-pl]');if(!b)return;const id=b.dataset.pl;
   plOpen=plOpen===id?'':id;drawPl_();$('plc').querySelector(`[data-pl="${id}"]`).focus({preventScroll:true});
   if(plOpen){if(!calm)$('plo').animate([{clipPath:'inset(0 0 100% 0)'},{clipPath:'inset(0 0 0 0)'}],{duration:420,easing:EASE});$('plo').scrollIntoView({block:'nearest',behavior:calm?'auto':'smooth'})}});
-$('plo').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.pp)playPl(b.dataset.pp);else playPl(plOpen,+b.dataset.pi)});
+$('plo').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.pp)playPl(b.dataset.pp);else if(b.dataset.pi)playPl(plOpen,+b.dataset.pi)});
 $('plsAll').addEventListener('click',()=>{podHome();follow()});
 function plsOnly(on,id){document.body.classList.toggle('vpls',on);if(on&&plOpen!==(id||'')){plOpen=id||'';drawPl_()}}
 Object.assign(MENUS,{
-  pls:()=>({t:'Playlists',rows:PLAYLISTS.map(p=>({t:p.name,r:p.t.length,on:(plNow()||{}).p===p,go:()=>podGo('plx',p.id)}))}),
+  pls:()=>({t:'Ready sets',rows:PLAYLISTS.map(p=>({t:p.name,r:p.t.length,on:(plNow()||{}).p===p,go:()=>podGo('plx',p.id)}))}),
   plx:id=>{const p=plById(id),n=plNow();return{t:p.name,rows:p.t.map((t,i)=>({t:t[2],r:t[0],on:!!n&&n.p===p&&n.i===i,go:()=>playPl(id,i)}))}}
 });
 // ---- telefon: altta başparmakla ulaşılan sekmeler, iPod ekranında geri düğmesi
