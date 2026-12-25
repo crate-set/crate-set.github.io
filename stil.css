@@ -318,6 +318,9 @@ body.cine #pframe{visibility:visible;position:fixed;z-index:60;inset:0;margin:au
 .hr ol{margin:0 0 10px;padding-left:28px;list-style:decimal}.hr ol li{display:list-item;list-style:inherit;min-height:0;padding:3px 0!important;font:400 14px/22px var(--type)}.hr ol b{font-weight:600}.hrx{font:500 14px/22px var(--type)}.hrx a{color:var(--ink)}.hr p.hrn{margin-top:10px;color:var(--mute);font:400 13px/20px var(--type)}
 .odir{display:flex;flex-wrap:wrap;align-items:center;gap:4px 14px}.odir>span{font:500 14px var(--type);color:var(--mute)}
 .osub{margin:0;padding-top:8px;font:600 14px/32px var(--type);color:var(--ink)}#oList li,#dList li{padding:5px 0;gap:12px}
+.lk.mk{color:var(--ink);font-weight:700}
+body.vset #fr{display:none}
+@media(max-width:359px){.lt{gap:0 9px}.lt .lk,#sort{font-size:13px}}
 
 /* telefon */
 #tabs,#lback{display:none}
@@ -354,7 +357,7 @@ body:is(.vbuild,.cine) #tabs{display:none}
 #list .pic{margin-top:10px}
 #list .t a{width:auto;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 /* tür yalnız BPM ya da key yoksa görünür: satır tek kalsın */
-#list .meta{flex-wrap:nowrap;overflow:hidden}#list .meta>*{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#list .meta>*{flex:none}#list .meta>:last-child{flex:0 1 auto}#list .meta .by{flex:none;max-width:132px}#list .gn:has(~.tag){display:none}
+#list .meta{flex-wrap:nowrap;overflow:hidden}#list .meta>*{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#list .meta>*{flex:none}#list .meta>:last-child{flex:0 1 auto}#list .meta .by{flex:none;max-width:132px}#list .gn:has(~.bk){display:none}
 #list .t{grid-column:2/-1}#list li:has(.rt[aria-disabled=true]) .t a{max-width:calc(100% - 56px)}
 #list .rate:has([aria-disabled=true]){position:absolute;right:14px;top:0;height:32px}#list .rt[aria-disabled=true]{display:none}
 #list .rt[aria-disabled=true]+.rv{min-width:0;margin:0}#list .rt[aria-disabled=true]+.rv:not(:empty)::after{content:'★';margin-left:5px;font:14px/32px var(--ui)}
