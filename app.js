@@ -847,7 +847,10 @@ async function analyseTrack(s){
   if(ref&&ref.key>=0){const n=Object.values(m.k).filter(p=>p[0][0]===ref.key&&p[0][1]===ref.mode).length;if(n>=2)key=camelot(ref.key,ref.mode)}
   if(!key){ // doğrulayan yoksa: 9 ölçümün en az 6'sı aynıysa tahmin olarak yaz
     const v={};for(const p of Object.values(m.k))for(const q of p){const c=camelot(q[0],q[1]);v[c]=(v[c]||0)+1}
-    const[c,n]=Object.entries(v).sort((a,b)=>b[1]-a[1])[0];if(n>=6)key=c+'~'}
+    const[c,n]=Object.entries(v).sort((a,b)=>b[1]-a[1])[0];if(n>=6)key=c+'~'
+    // olmadıysa ön izlemenin iki yarısına ayrı bak: bir yarıda üç yöntem de açık farkla aynı key'i buluyorsa o
+    else{let best=.08;for(const i of[1,2]){const q=Object.values(m.k).map(p=>p[i]),d=q.reduce((t,z)=>t+z[2],0)/q.length;
+      if(d>=best&&q.every(z=>z[0]===q[0][0]&&z[1]===q[0][1])){best=d;key=camelot(q[0][0],q[0][1])+'~'}}}}
   return{bpm:m.t.bpm,key};
 }
 // enerji 0-1: ses yüksekliği, vuruş yoğunluğu ve BPM; ReccoBeats şarkıyı biliyorsa onunla ortalaması.
@@ -855,6 +858,10 @@ async function analyseTrack(s){
 const energyOf=(g,bpm,ref)=>{const p=g&&bpm?Math.max(0,Math.min(1,-1.20244+.0131*g[0]+1.40844*g[1]+.01329*bpm)):null,r=ref&&ref.energy>=0?ref.energy:null;return p===null?r:r===null?p:(p+r)/2};
 let heard=null;
 const lacks=s=>s.bpm==null||('energy' in s&&s.energy==null);
+// BPM'i olup key'i boş kalan şarkı: aynı tarayıcı haftada bir yeniden dener (ReccoBeats yeni şarkıları sonradan öğreniyor)
+let keyLook={};try{keyLook=JSON.parse(store.get('enerji.key')||'{}')||{}}catch{}
+const WEEK=6048e5,keyDue=s=>s.bpm!=null&&!s.music_key&&Date.now()-(keyLook[s.id]||0)>WEEK;
+const keyLooked=(id,ok)=>{keyLook[id]=Date.now()-(ok?0:WEEK-864e5);store.set('enerji.key',JSON.stringify(keyLook))}; // hata olursa ertesi gün
 let analysing=false;
 // Açık kalmış eski sekme: geri dönülünce yeni sürüm varsa ve kimse bir şey yazmıyor/dinlemiyorsa yenile
 const myApp=(document.querySelector('script[src*="app.js"]')||{}).src||'';let lookedAt=Date.now();
@@ -869,13 +876,15 @@ async function analyse(){
   let tries={};try{tries=JSON.parse(store.get('enerji.bpm2')||'{}')||{}}catch{}
   const seen=new Set();
   try{for(;;){
-    const s=[...songs].sort((a,b)=>b.mine-a.mine).find(x=>lacks(x)&&!seen.has(x.id)&&(tries[x.id+(x.bpm==null?'':'e')]||0)<3);if(!s)break;
+    const s=[...songs].sort((a,b)=>b.mine-a.mine).find(x=>!seen.has(x.id)&&(keyDue(x)||lacks(x)&&(tries[x.id+(x.bpm==null?'':'e')]||0)<3));if(!s)break;
     seen.add(s.id);const had=s.bpm!=null,tk=s.id+(had?'e':'');finding=s.id;render();
     try{
       const r=await analyseTrack(s);
       if(r&&!had){const bpm=Math.round(r.bpm);await rpc('enerji_set_analysis',{p_token:token,p_id:s.id,p_bpm:bpm,p_key:r.key||null});const x=byId(s.id);if(x){x.bpm=bpm;x.music_key=r.key||null}}
+      const k=byId(s.id);if(had&&k&&!k.music_key&&r&&r.key&&Math.abs(r.bpm/k.bpm-1)<.02){await rpc('enerji_set_key',{p_token:token,p_id:s.id,p_key:r.key});k.music_key=r.key}
+      if(k&&!k.music_key)keyLooked(s.id,true);
       tries[tk]=3;const x=byId(s.id),en=x&&'energy' in x&&x.energy==null&&heard?energyOf(heard.g,+x.bpm,heard.ref):null;if(en!==null){await rpc('enerji_set_energy',{p_token:token,p_id:s.id,p_energy:+en.toFixed(3)});x.energy=en}
-    }catch{tries[tk]=(tries[tk]===3?0:tries[tk]||0)+1}
+    }catch{if(had)keyLooked(s.id,false);tries[tk]=(tries[tk]===3?0:tries[tk]||0)+1}
     store.set('enerji.bpm2',JSON.stringify(tries));finding='';render();
   }}finally{finding='';analysing=false}
 }
