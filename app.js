@@ -53,9 +53,9 @@ const ERR={dup:'This track is already in the crate.',limit:'You\'ve hit today\'s
 const errText=e=>ERR[e.code]||'Something went wrong. Try again in a moment.';
 
 const STARS='<i>★</i>'.repeat(5);
-const rater=(v,id,on)=>`<div class="rt" role="slider" tabindex="${on?0:-1}" aria-label="Energy" aria-valuemin="0.5" aria-valuemax="5" aria-valuenow="${v||0}" aria-disabled="${!on}" data-id="${esc(id)}" data-val="${v||0}">${STARS}<div class="fg" style="width:${(v||0)*20}%">${STARS}</div></div><span class="rv">${v?fmt(v):''}</span>`;
+const rater=(v,id,on)=>`<div class="rt" role="slider" tabindex="${on?0:-1}" aria-label="Energy" aria-valuemin="1" aria-valuemax="5" aria-valuenow="${v||0}" aria-disabled="${!on}" data-id="${esc(id)}" data-val="${v||0}">${STARS}<div class="fg" style="width:${(v||0)*20}%">${STARS}</div></div><span class="rv">${v?fmt(v):''}</span>`;
 const show=(rt,v,prev)=>{rt.querySelector('.fg').style.width=v*20+'%';rt.classList.toggle('prev',!!prev);const r=rt.nextElementSibling;if(r)r.textContent=v?fmt(v):''};
-const at=(rt,x)=>{const r=rt.getBoundingClientRect();return Math.min(5,Math.max(0.5,Math.ceil((x-r.left)/r.width*10)/2))};
+const at=(rt,x)=>{const r=rt.getBoundingClientRect();return Math.min(5,Math.max(1,Math.ceil((x-r.left)/r.width*10)/2))};
 let drag=null;
 function commit(rt,v){
   rt.dataset.val=v;rt.setAttribute('aria-valuenow',v);show(rt,v);
@@ -76,7 +76,7 @@ document.addEventListener('keydown',e=>{
   const rt=e.target.closest&&e.target.closest('.rt');if(!live(rt))return;
   const d={ArrowRight:.5,ArrowUp:.5,ArrowLeft:-.5,ArrowDown:-.5}[e.key];
   let v=+rt.dataset.val||0;
-  if(d)v=Math.min(5,Math.max(0.5,(v||(d>0?0:5.5))+d));else if(e.key==='Home')v=0.5;else if(e.key==='End')v=5;else return;
+  if(d)v=Math.min(5,Math.max(1,(v||(d>0?0:5.5))+d));else if(e.key==='Home')v=1;else if(e.key==='End')v=5;else return;
   e.preventDefault();commit(rt,v);
 });
 const timers={};
